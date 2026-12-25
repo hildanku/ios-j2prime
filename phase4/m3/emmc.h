@@ -36,22 +36,27 @@
 
 static inline u32 mr(u32 off) { return MMIO32(MSDC0 + off); }
 static inline void mw(u32 off, u32 v) { MMIO32(MSDC0 + off) = v; }
-static inline unsigned long ticks(void) { unsigned long v; __asm__ volatile("isb\n mrs %0, cntpct_el0" : "=r"(v)); return v; }
-#define TICKS_PER_MS 13000ul		/* CNTFRQ = 13 MHz (terukur di M2) */
+// JANGAN memakai counter arch timer (CNTPCT) untuk timeout: pada tahap boot ini counter
+// bisa beku (dugaan: CPUXGPT belum dinyalakan; M3 langkah 1 macet karenanya). Semua
+// timeout memakai batas jumlah iterasi baca MMIO (tiap baca ~ratusan ns, tanpa cache).
+#define SPIN_BUSY  2000000u
+#define SPIN_CMD   4000000u
+#define SPIN_DATA  8000000u
+#define SPIN_SHORT 1000000u
 
 // 0 = ok; 1 = sibuk timeout; 3 = timeout menunggu respons; 4 = respons error
 static int emmc_cmd(u32 raw, u32 arg, u32 *resp)
 {
-	unsigned long t = ticks();
+	u32 g = SPIN_BUSY;
 	while (mr(SDC_STS) & ((raw & 0x7f) == 13 ? STS_CMDBUSY : STS_SDCBUSY))
-		if (ticks() - t > 100 * TICKS_PER_MS) return 1;
+		if (!--g) return 1;
 	mw(MSDC_INT, 0xffffffffu);
 	mw(SDC_ARG, arg);
 	mw(SDC_CMD, raw);
-	u32 st = 0; t = ticks();
+	u32 st = 0; g = SPIN_CMD;
 	while (!(st & (INT_CMDRDY | INT_CMDTMO | INT_RSPCRC))) {
 		st = mr(MSDC_INT);
-		if (ticks() - t > 200 * TICKS_PER_MS) return 3;
+		if (!--g) return 3;
 	}
 	mw(MSDC_INT, st & (INT_CMDRDY | INT_CMDTMO | INT_RSPCRC));
 	if (!(st & INT_CMDRDY)) return 4;
@@ -65,23 +70,23 @@ static int emmc_read1(u32 lba, u32 *buf)
 {
 	mw(MSDC_CFG, mr(MSDC_CFG) | (1u << 3));		/* mode PIO */
 	mw(MSDC_FIFOCS, mr(MSDC_FIFOCS) | FIFO_CLR);
-	unsigned long t = ticks();
-	while (mr(MSDC_FIFOCS) & FIFO_CLR) if (ticks() - t > 10 * TICKS_PER_MS) break;
+	u32 g = SPIN_SHORT;
+	while (mr(MSDC_FIFOCS) & FIFO_CLR) if (!--g) break;
 	mw(SDC_BLK_NUM, 1);
 	u32 resp;
 	int e = emmc_cmd(CMD17_RAW, lba, &resp);
 	if (e) return e;
-	u32 n = 0; t = ticks();
+	u32 n = 0; g = SPIN_DATA;
 	while (n < 128) {
 		u32 st = mr(MSDC_INT);
 		if (st & INT_DATCRC) { mw(MSDC_INT, st); return -5; }
 		if (st & INT_DATTMO) { mw(MSDC_INT, st); return -110; }
 		u32 c = mr(MSDC_FIFOCS) & 0xff;
 		while (c >= 4 && n < 128) { buf[n++] = mr(MSDC_RXDATA); c -= 4; }
-		if (ticks() - t > 500 * TICKS_PER_MS) return -2;
+		if (!--g) return -2;
 	}
-	t = ticks();
-	while (!(mr(MSDC_INT) & INT_XFER)) if (ticks() - t > 100 * TICKS_PER_MS) break;
+	g = SPIN_SHORT;
+	while (!(mr(MSDC_INT) & INT_XFER)) if (!--g) break;
 	mw(MSDC_INT, 0xffffffffu);
 	return 0;
 }

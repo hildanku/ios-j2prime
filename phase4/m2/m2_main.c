@@ -11,7 +11,6 @@ static void line_kv(int row, const char *k, u32 v) {
 static inline unsigned long rd_el(void){unsigned long v;__asm__ volatile("mrs %0, CurrentEL":"=r"(v));return v;}
 static inline unsigned long rd_mpidr(void){unsigned long v;__asm__ volatile("mrs %0, mpidr_el1":"=r"(v));return v;}
 static inline unsigned long rd_frq(void){unsigned long v;__asm__ volatile("mrs %0, cntfrq_el0":"=r"(v));return v;}
-static inline unsigned long rd_cnt(void){unsigned long v;__asm__ volatile("isb\n mrs %0, cntpct_el0":"=r"(v));return v;}
 
 void hello_main(void)
 {
@@ -45,15 +44,7 @@ void hello_main(void)
 	__asm__ volatile("dsb sy");
 	log_s("M2 drawn\n");
 
-	unsigned long t0 = rd_cnt(), f = frq ? frq : 13000000ul;
-	unsigned long idle = 0, last = t0;
-	for (;;) {					/* ~45 dtk agar bisa dilihat; WDT jadi jaring pengaman */
-		wdt_kick();					/* perpanjang WDT selama kita masih hidup */
-		unsigned long now = rd_cnt();
-		if (now - t0 >= f * 45ul) break;
-		if (now == last) { if (++idle > 400000000ul) break; } else { idle = 0; last = now; }
-	}
-	log_s("M2 reset\n");
-	wdt_reset_now();
+	/* jeda tampilan = sisa waktu WDT keras (tanpa loop counter, tanpa kick) */
+	for (;;) __asm__ volatile("wfi");
 	for (;;) {}
 }

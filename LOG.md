@@ -293,3 +293,15 @@ Format: tanggal - fase - perintah/aksi - hasil. Tandai **[observasi]** atau
   `phase4/m3/expected_lba0_15.txt` (`scripts/expected_fnv.py`). Image
   `phase4/m3/out/boot_m3_main.img` sha256 7fbd2a6f..., diverifikasi: CMD17_RAW
   0x2000891, tanpa SIMD, ramdisk/DT/trailer/zImage TWRP utuh. Rencana: `phase4/M3-PLAN.md`.
+- **[observasi]** M3 langkah 1 di HP: foto layar (user) menunjukkan 16/16 sektor OK,
+  ERR1=0, CMD13 R1=0x900 (state tran, ready), SDC_CFG=0x04020000 (bus 8-bit),
+  MSDC_CFG=0x02000299, IOCON=0; LBA1 words 20494645 54524150 00010000 00000200 =
+  "EFI PART" (GPT benar). Konsol tidak bergeser lagi (fix layer 3 terbukti).
+  MASALAH: HP tidak keluar dari tes (layar tetap, adb/USB tidak muncul).
+  **[dugaan, belum terbukti]** penyebab = bug saya: loop tunggu memakai CNTPCT sambil
+  wdt_kick(); counter arch timer beku di tahap ini (CPUXGPT belum jalan?) sehingga loop
+  abadi dan WDT terus di-kick. Konsisten dengan M2 v1 (tak pernah menulis "M2 reset").
+  Perbaikan: semua timeout di emmc.h = batas iterasi; jeda tampilan lewat WDT keras
+  (28 dtk, tanpa kick, tanpa loop counter); counter hanya dicatat sebagai diagnostik.
+  Image baru `boot_m3_main.img` sha256 lihat bawah; butuh Download mode (Vol Up) untuk
+  memulihkan karena image lama di `boot` tidak pernah reset sendiri.
