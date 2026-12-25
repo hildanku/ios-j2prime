@@ -203,3 +203,9 @@ Format: tanggal - fase - perintah/aksi - hasil. Tandai **[observasi]** atau
 - **Keputusan user: jalur B (arm64, xnu-4903 + userland iPhone 5s iOS 12.5.x).**
   Rencana bring-up di `phase4/PLAN.md` (M0-M6). Langkah berikutnya: M0 verifikasi
   kernelcache (hanya baca), lalu M1 hello AArch64 (menulis `boot`, perlu izin).
+
+## 2026-12-25 (M0 selesai)
+- **[observasi]** M0: iPhone 5s iOS 12.5.8 (16H88), kernelcache = xnu-4903.272.5
+  (Mach-O arm64, dekompres complzss lolos Adler-32). Sumber publik terdekat:
+  xnu-4903.270.47. Hanya BuildManifest + kernelcache yang diambil (range request).
+  Detail: `phase4/M0-RESULT.md`. Alat baru: `scripts/kc_decompress.py`.
