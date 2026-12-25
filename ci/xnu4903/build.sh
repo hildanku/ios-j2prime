@@ -19,10 +19,14 @@ if [ -d "$ROOT/ci/xnu4903/patches" ]; then
     case "$f" in *.sh) echo "== skrip $f"; (cd xnu && bash "$f") ;; *.patch) echo "== patch $f"; (cd xnu && git apply --whitespace=nowarn "$f") ;; esac
   done
 fi
+# os/firehose_*_private.h (libkern/os/log.c, OSKext.cpp, subr_log.c) datang dari libdispatch, bukan dari SDK publik
+LD_TAG=$(tag libdispatch); echo "libdispatch tag: $LD_TAG"
+[ -d libdispatch ] || git clone -q --depth 1 --branch "$LD_TAG" https://github.com/apple-oss-distributions/libdispatch.git libdispatch
+FAKE=$W/fakeroot/usr/local/include/kernel; mkdir -p "$FAKE/os"; cp libdispatch/os/*.h "$FAKE/os/"; ls "$FAKE/os" | head -20
 OBJROOT=$W/build/xnu.obj SYMROOT=$W/build/xnu.sym DSTROOT=$W/build/xnu.dst; mkdir -p "$OBJROOT" "$SYMROOT" "$DSTROOT"
 COMMON=(SDKROOT=macosx ARCH_CONFIGS=ARM64 KERNEL_CONFIGS="$KERNEL_CONFIG" MACHINE_CONFIGS="$MACHINE_CONFIG" \
         OBJROOT="$OBJROOT" SYMROOT="$SYMROOT" DSTROOT="$DSTROOT" RC_DARWIN_KERNEL_VERSION=18.7.0 \
-        ARCH_STRING_FOR_CURRENT_MACHINE_CONFIG=arm64 WERROR=)   # tanpa ini xnu memanggil embedded_device_map (alat internal Apple) -> '-arch ' kosong
+        ARCH_STRING_FOR_CURRENT_MACHINE_CONFIG=arm64 WERROR= INCFLAGS_SDK="-I$FAKE -I$SDK/usr/local/include/kernel")   # tanpa ini xnu memanggil embedded_device_map (alat internal Apple) -> '-arch ' kosong
 cd xnu
 echo "=== installhdrs"; make installhdrs "${COMMON[@]}" > "$W/installhdrs.log" 2>&1; echo "installhdrs rc=$?"; tail -n 15 "$W/installhdrs.log"
 echo "=== build"; make -k VERBOSE=YES "${COMMON[@]}" > "$W/build.log" 2>&1; RC=$?; echo "build rc=$RC"
