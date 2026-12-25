@@ -309,3 +309,10 @@ Format: tanggal - fase - perintah/aksi - hasil. Tandai **[observasi]** atau
 ## 2026-12-25 (handoff)
 - Dibuat `HANDOFF.md` untuk sesi baru (konteks penuh, kondisi HP: charger mode / tidak masuk
   TWRP setelah flash M3 perbaikan, rencana pemulihan, pelajaran, alamat kunci).
+
+## 2026-12-25 (pemulihan TWRP berhasil)
+- **[observasi]** HP masuk Download mode (user), `heimdall flash --boot bahan/twrp/extracted/recovery.img
+  --no-reboot` berhasil (sha256 df6db460...). Dinyalakan dengan Power dulu, USB belakangan: TWRP
+  muncul, adb `recovery`, root, `boot` = /dev/block/mmcblk0p14. Penyebab "tidak muncul" sebelumnya
+  tetap belum pasti (charger mode vs image M3); belum diuji ulang.
+- Berikutnya: dd `boot_m3_main.img` (sha256 fdbab24f...) dari TWRP, setelah izin user, lalu baca log.
