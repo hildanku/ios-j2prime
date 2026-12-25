@@ -187,3 +187,16 @@ Format: tanggal - fase - perintah/aksi - hasil. Tandai **[observasi]** atau
   kembali ke TWRP ~18 s, pstore berisi console-ramoops (65524 B) + dmesg-ramoops;
   last_kmsg 65570 B. DRAM di area ramoops bertahan melewati reset. Jalur log
   tanpa UART valid. Detail di phase2/FINDINGS.md.
+
+## 2026-12-25 (Fase 3 riset)
+- **[observasi]** Sumber XNU publik: ARM 32-bit baru ada di xnu-4570 (osfmk/arm,
+  92 berkas, lengkap); xnu-3248 (iOS 9) dan xnu-3789 (iOS 10) TIDAK punya ARM.
+  xnu-4903 punya arm + arm64 + config bcm2837 (Pi 3). `lk.bin` stok tanpa
+  string dukungan kernel 64-bit. Detail + dua jalur (A 32-bit / B 64-bit) di
+  `phase3/RESEARCH.md`. Belum ada keputusan target.
+- **[observasi]** Riset AArch64: proyek `bootshim-mt6735` (MIT) menyebut Galaxy
+  Grand Prime+ (MT6737T) sebagai perangkat dengan bootloader tanpa mode switch;
+  shim 625 byte memanggil SMC 0x82000200 ke ATF untuk memulai AArch64 di alamat
+  tertentu. Alamat shim 0x40004000 = kernel_addr boot.img stok HP ini; ATF terbukti
+  ada (atf-reserved-memory, PSCI v0.1). Framebuffer LK: 0x7f900000 (7 MiB).
+  Belum diuji di HP. Detail: `phase3/AARCH64.md`.
