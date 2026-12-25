@@ -96,7 +96,7 @@ Diperbarui 2026-12-25 (akhir sesi 3). Bahasa kerja dengan user: **Indonesia**. L
   Syscall pthread/psynch BELUM berfungsi (NULL); butuh libpthread/kern asli sebelum launchd. BELUM dibangun/diuji.
 - Hasil run 51837716561 (patch 1100) di QEMU [observasi]: lolos pthread_init, select_waitq_init, nwk_wq_init, dlil_init, proto_kpi_init, socketinit; panic di `domaininit` -> `in_dinit` -> `tcp_init`
   (+0x190, `tcp_tfo_init` -> `aes_encrypt_key128`): `g_crypto_funcs == NULL` (data abort FAR 0x78 = field `ccaes_cbc_encrypt`). Kernel: `kernel-src/built/mt6737t_pth.unstripped`.
-- **KEPUTUSAN DIBUTUHKAN**: kernel butuh corecrypto (kext `com.apple.kec.corecrypto` memanggil `register_crypto_functions()` dan `register_and_init_prng()`; tak ada di xnu publik).
+- (SELESAI, lihat bawah) kernel butuh corecrypto (kext `com.apple.kec.corecrypto` memanggil `register_crypto_functions()` dan `register_and_init_prng()`; tak ada di xnu publik).
   Pemakai: AES (tcp tfo), SHA1/SHA2/MD5/HMAC (libkern/crypto, code signing, exec), ccrng. Opsi: (A) bangun corecrypto portabel (apple-oss-distributions/corecrypto, CC_USE_ASM=0, ccaes_ltc/ccsha compact)
   ke dalam kernel + daftar tabel `crypto_functions` + cckprng asli (menggantikan PRNG sementara patch 0800); (B) tulis shim minimal sendiri (AES-CBC/ECB, SHA1/256, MD5, HMAC) - lebih cepat tetapi rawan salah.
   Selain itu masih perlu: libpthread/kern asli (psynch/bsdthread) sebelum launchd.
@@ -104,6 +104,16 @@ Diperbarui 2026-12-25 (akhir sesi 3). Bahasa kerja dengan user: **Indonesia**. L
   (2) satu-satunya sumber resmi `apple/corecrypto` (main, 2026) berlisensi "CORECRYPTO INTERNAL USE LICENSE": 90 hari, internal, hanya untuk memverifikasi keamanan, DILARANG redistribusi/penggunaan lain
   -> tidak boleh dipakai membangun kernel; (3) API 2026 tak cocok dengan header 2018 di EXTERNAL_HEADERS. Belum ada kode/CI yang dijalankan untuk opsi A. Menunggu keputusan user.
   Yang SUDAH ada di pohon xnu (APSL): osfmk/corecrypto/{ccsha1,ccsha2(256),ccdigest,cchmac,ccn,ccdbrg(nisthmac),cc}.
+- **2026-12-26 KEPUTUSAN: jalur hibrida** (user: "hibrida boleh"). Patch `1200-j2-crypto.sh` + `ci/xnu4903/files/j2_crypto.c` (+`j2_crypto_tables.inc` dari `scripts/gen_j2_crypto_tables.py`):
+  tabel `crypto_functions` sendiri = MD5, SHA384/512, AES-ECB/CBC (128/192/256), ccrng(read_random) ditulis dari FIPS 180-4/197 + RFC 1321 (TANPA kode apple/corecrypto);
+  SHA1/SHA256/ccdigest/cchmac dari xnu. Entri GCM/XTS/DES/RSA/ChaCha sengaja NULL. Didaftarkan di startup.c setelah `j2_prng_register()`, sebelum bsd_early_init.
+  Uji host `ci/xnu4903/tests/run_host_test.sh` [observasi]: 2036 vektor (hashlib/openssl, ASan+UBSan) 0 gagal. Commit 07f0af8.
+- **Hasil run CI 51864431939 (commit 07f0af8) di QEMU, 60 dtk [observasi]**: `tcp_init`/domaininit LOLOS; seluruh bsd_init sampai `setconf`, `J2PlatformExpert: start OK`, `!BSD`,
+  lalu `Waiting on IOProviderClass=IOMedia Content=Apple_HFS` / "Still waiting for root device" (berulang). Tak ada panic. Kernel: `kernel-src/built/mt6737t_crypto.unstripped`.
+  Berarti kernel butuh root device = driver blok (UFS MT6737T / atau virtio-blk di QEMU) + root FS (HFS/APFS) + gambar rootfs. Itu langkah besar berikutnya.
+  Sisa utang teknis: PRNG masih xoshiro sementara (patch 0800; ganti dengan ccdrbg_nisthmac + entropi nyata); AES tidak constant-time; libpthread/kern asli (psynch/bsdthread) belum ada;
+  GCM/XTS/DES/RSA NULL; peringatan "IOResources: not registry member" (hilang setelah patch 0900).
+- Kesalahan proses (dicatat): loop tunggu `until ... ! pgrep -f "..."` tidak pernah selesai karena pgrep -f cocok dengan baris perintah loop sendiri; QEMU basi 4,5 jam ikut dimatikan. Jangan pakai `pgrep -f` dari dalam loop tunggu.
 - Catatan alat: alamat keras (hbreak) di skrip gdb HARUS dari kernel yang sedang diuji; kernel berbeda = alamat berbeda (sempat membuang waktu).
   Setelah `read_random` kemungkinan ada masalah berikutnya (vm_set_restrictions, bsd_init, ...): ulangi siklus gdb/QEMU.
 - Teknik debug yang berhasil: gdb `hbreak` di `assert_wait` (0x...ea790) mencetak event + rantai fp; `monitor pmemsave 0x43fce000 65536 "file"` dari gdb menyimpan konsol ramoops
