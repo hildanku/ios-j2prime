@@ -3,7 +3,7 @@
 # untuk membuktikan toolchain modern mengkompilasi source 2018. Dipanggil dari .github/workflows/xnu4903.yml.
 # Env: MACHINE_CONFIG (default BCM2837), KERNEL_CONFIG (DEVELOPMENT), PATCH_DIR (opsional: patch/skrip dalam ci/xnu4903/patches)
 set -uo pipefail
-: "${MACHINE_CONFIG:=BCM2837}" "${KERNEL_CONFIG:=DEVELOPMENT}"
+: "${MACHINE_CONFIG:=BCM2837}" "${KERNEL_CONFIG:=RELEASE}"   # RELEASE+ARM: xnu mematikan CTF (dtrace ctf* tak perlu)
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 W=${W:-$PWD/work}; mkdir -p "$W"; cd "$W"
 REL=https://raw.githubusercontent.com/apple-oss-distributions/distribution-macOS/macos-10146/release.json
@@ -21,9 +21,11 @@ if [ -d "$ROOT/ci/xnu4903/patches" ]; then
 fi
 OBJROOT=$W/build/xnu.obj SYMROOT=$W/build/xnu.sym DSTROOT=$W/build/xnu.dst; mkdir -p "$OBJROOT" "$SYMROOT" "$DSTROOT"
 COMMON=(SDKROOT=macosx ARCH_CONFIGS=ARM64 KERNEL_CONFIGS="$KERNEL_CONFIG" MACHINE_CONFIGS="$MACHINE_CONFIG" \
-        OBJROOT="$OBJROOT" SYMROOT="$SYMROOT" DSTROOT="$DSTROOT" RC_DARWIN_KERNEL_VERSION=18.7.0)
+        OBJROOT="$OBJROOT" SYMROOT="$SYMROOT" DSTROOT="$DSTROOT" RC_DARWIN_KERNEL_VERSION=18.7.0 \
+        ARCH_STRING_FOR_CURRENT_MACHINE_CONFIG=arm64)   # tanpa ini xnu memanggil embedded_device_map (alat internal Apple) -> '-arch ' kosong
 cd xnu
 echo "=== installhdrs"; make installhdrs "${COMMON[@]}" > "$W/installhdrs.log" 2>&1; echo "installhdrs rc=$?"; tail -n 15 "$W/installhdrs.log"
-echo "=== build"; make -k VERBOSE=YES "${COMMON[@]}" > "$W/build.log" 2>&1; echo "build rc=$?"
-grep -cE 'error:' "$W/build.log" | sed 's/^/errors: /'; grep -E 'error:' "$W/build.log" | sed -E 's/.*(\/[^ ]*): error/\1: error/' | sort | uniq -c | sort -rn | head -40
+echo "=== build"; make -k VERBOSE=YES "${COMMON[@]}" > "$W/build.log" 2>&1; RC=$?; echo "build rc=$RC"
+echo "errors: $(grep -cE 'error:' "$W/build.log")"; grep -E 'error:' "$W/build.log" | sed -E 's|^.*/work/xnu/||' | sort | uniq -c | sort -rn | head -60
 find "$DSTROOT" "$SYMROOT" "$OBJROOT" -name 'kernel*' -type f -size +1M 2>/dev/null | head
+exit $RC
