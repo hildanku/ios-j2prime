@@ -44,6 +44,10 @@ static inline void log_kv(const char *k, u32 v) { log_s(k); log_x(v); log_c('\n'
 #define WDT_M_DDR 0x80u
 
 // Aktifkan watchdog supaya macet = reset warm (DRAM dipertahankan).
+// Field timeout hanya 11 bit (bit 15:5, 64 tick/dtk): MAKS ~31 detik. Nilai
+// lebih besar akan terpotong (90 dtk -> 26 dtk, bug yang ditemukan di M2).
+_Static_assert(WDT_SECONDS >= 1 && WDT_SECONDS <= 30, "WDT_SECONDS harus 1..30");
+static inline void wdt_kick(void) { MMIO32(RGU + WDT_RST) = 0x1971; }
 static inline void wdt_arm(u32 seconds) {
 	MMIO32(RGU + WDT_RST) = 0x1971;
 	MMIO32(RGU + WDT_LEN) = ((seconds * 64u) << 5) | 0x08u;

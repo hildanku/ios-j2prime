@@ -28,6 +28,9 @@ RAM (ramoops), memicu reset warm, lalu memuat TWRP; log dibaca dari TWRP.
   compatible mediatek,mt6735-rgu). Register: MODE 0x00 (key 0x22000000), LENGTH
   0x04 (=((detik*64)<<5)|8), RESTART 0x08 (0x1971), SWRST 0x14 (0x1209).
   DDR_RESERVE = bit 7 MODE.
+  **Batas**: field timeout 11 bit => maksimum ~31 dtk (90 dtk terpotong jadi 26
+  dtk; ditemukan di M2). Gunakan <=30 dtk dan `wdt_kick()` (tulis 0x1971 ke
+  RESTART) untuk memperpanjang.
 - Kata status 0x43f10000 = awal zona dump 0 ramoops (dipakai sendiri; Linux
   akan mengabaikan karena signature tidak cocok).
 - Tumpukan: A32 0x40007f00, A64 0x40020000 (di padding blob).

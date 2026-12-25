@@ -1,5 +1,5 @@
 #!/bin/bash
-# Bangun M2: shim A32 (dari M1b, watchdog 90 dtk) + konsol layar A64 + TWRP. TIDAK mem-flash.
+# Bangun M2: shim A32 (dari M1b, WDT 20 dtk di-kick oleh A64) + konsol layar A64 + TWRP. TIDAK mem-flash.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 S1=phase4/m1b; S2=phase4/m2; O=$S2/out; mkdir -p $O
@@ -7,7 +7,7 @@ C32="--target=arm-none-eabi -mcpu=cortex-a53 -marm -mfloat-abi=soft -mno-unalign
 C64="--target=aarch64-none-elf -mgeneral-regs-only -mstrict-align"
 CF="-O2 -ffreestanding -fno-pic -fno-builtin -fno-stack-protector -Wall -Wextra"
 clang $C32 $CF -c $S1/start32.S -o $O/start32.o
-clang $C32 $CF -DWDT_SECONDS=90 -I$S1 -c $S1/shim.c -o $O/shim.o
+clang $C32 $CF -I$S1 -c $S1/shim.c -o $O/shim.o
 arm-none-eabi-ld -nostdlib -static -N -Ttext=0x40004000 -e _start $O/start32.o $O/shim.o -o $O/shim.elf
 arm-none-eabi-objcopy -O binary $O/shim.elf $O/shim.bin
 clang $C64 $CF -c $S1/start64.S -o $O/start64.o

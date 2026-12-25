@@ -248,3 +248,13 @@ Format: tanggal - fase - perintah/aksi - hasil. Tandai **[observasi]** atau
   jaring pengaman. Font disalin dari repo induk. Image `phase4/m2/out/boot_m2.img`
   14.839.824 B; diverifikasi: tanpa instruksi SIMD, ramdisk/DT/trailer/zImage TWRP
   identik dengan templat. M1b tetap terbangun. Belum di-flash.
+- **[observasi]** M2 ditulis ke `boot` dari TWRP: `adb push` + `dd bs=4096`
+  ke /dev/block/mmcblk0p14 (14839824 B, md5 65862331...). Verifikasi baca-balik
+  lolos (dua pembacaan independen). Catatan: percobaan baca-balik pertama salah
+  karena count=3623 kurang 16 B; bukan kerusakan data. Lalu `adb reboot`.
+- **[observasi]** Run M2 (v1): log `M2 A64 ran`, `CNTFRQ=0x00c65d40` (=13.000.000 Hz,
+  timer sistem 13 MHz), `M2 drawn`; TIDAK ada `M2 reset` -> HP direset WDT lebih
+  awal. Penyebab (bug saya): field timeout WDT hanya 11 bit (maks ~31 dtk), 90 dtk
+  terpotong jadi 26 dtk. Perbaikan: `_Static_assert(WDT_SECONDS<=30)`, `wdt_kick()`
+  di loop tunggu A64, WDT 20 dtk. M2 v2 dibangun (sha256 0d33a15d...), belum di-flash.
+  Hasil visual layar belum dilaporkan user.

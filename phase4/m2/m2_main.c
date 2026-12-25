@@ -81,6 +81,7 @@ void hello_main(void)
 	unsigned long t0 = rd_cnt(), f = frq ? frq : 13000000ul;
 	unsigned long idle = 0, last = t0;
 	for (;;) {					/* ~45 dtk agar bisa dilihat; WDT jadi jaring pengaman */
+		wdt_kick();					/* perpanjang WDT selama kita masih hidup */
 		unsigned long now = rd_cnt();
 		if (now - t0 >= f * 45ul) break;
 		if (now == last) { if (++idle > 400000000ul) break; } else { idle = 0; last = now; }
