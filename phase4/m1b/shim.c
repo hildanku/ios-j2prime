@@ -18,7 +18,8 @@ void shim_main(u32 r0, u32 r1, u32 r2)
 	log_kv("lk r0=", r0); log_kv("lk r1=", r1); log_kv("lk r2=", r2);
 	volatile u32 *fb = (volatile u32 *)0x7f900000u;
 	for (u32 i = 0; i < 96u * 540u; i++) fb[i] = 0x00ff00ffu;	/* garis magenta */
-	wdt_arm(20);
+	MMIO32(MAILBOX) = r0; MMIO32(MAILBOX + 4) = r1; MMIO32(MAILBOX + 8) = r2;
+	wdt_arm(WDT_SECONDS);
 	MMIO32(STATE_ADDR) = STATE_MAGIC;
 	__asm__ volatile("dsb");
 	register u32 s0 __asm__("r0") = 0x82000200u;	/* MTK_SIP_KERNEL_BOOT_AARCH32 */

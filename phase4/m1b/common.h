@@ -15,6 +15,10 @@ typedef unsigned int u32; typedef unsigned char u8;
 #define RC_CAP    (0x10000u - 12u)
 #define STATE_ADDR 0x43f10000u         /* kata status (zona dump 0, kita pakai sendiri) */
 #define STATE_MAGIC 0x4a325031u        /* 'J2P1' */
+#define MAILBOX   0x43f10010u          /* r0,r1,r2 dari LK dititip shim untuk A64 */
+#ifndef WDT_SECONDS
+#define WDT_SECONDS 20
+#endif
 #define RGU       0x10212000u          /* TOPRGU dari device tree HP ini */
 
 #define MMIO32(a) (*(volatile u32 *)(a))

@@ -239,3 +239,12 @@ Format: tanggal - fase - perintah/aksi - hasil. Tandai **[observasi]** atau
   0x80000000, LK r1=0x1a4f r2=0x48000000. Log dibaca dari console-ramoops
   (0x43fce000). Percobaan 1 gagal karena baterai dicabut (DRAM hilang);
   percobaan 2 (`adb reboot` saja) berhasil. Detail: `phase4/M1b-RESULT.md`.
+
+## 2026-12-25 (M2 dibangun, belum di-flash)
+- **[observasi]** M2 = konsol teks 540x960 + uji geometri (bingkai, penggaris,
+  batang warna, teks 1x/2x/3x) digambar ke 3 kemungkinan buffer (0x7f900000 +
+  k*2073600), warna dengan alpha 0xff, nilai LK dititip shim lewat mailbox
+  0x43f10010, tunggu ~45 dtk (timer cntpct) lalu reset warm; WDT 90 dtk sebagai
+  jaring pengaman. Font disalin dari repo induk. Image `phase4/m2/out/boot_m2.img`
+  14.839.824 B; diverifikasi: tanpa instruksi SIMD, ramdisk/DT/trailer/zImage TWRP
+  identik dengan templat. M1b tetap terbangun. Belum di-flash.
