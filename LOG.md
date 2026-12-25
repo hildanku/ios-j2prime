@@ -218,3 +218,6 @@ Format: tanggal - fase - perintah/aksi - hasil. Tandai **[observasi]** atau
   build deterministik. Perbaikan: r4 dimuat ulang setelah SMC. cmdline stok
   `bootopt=64S3,32N2,32N2`. Belum di-flash; butuh izin (menimpa `boot`/TWRP).
   Detail dan tabel hasil di `phase4/m1/README.md`.
+- **[observasi]** M1: `boot_m1.img` (sha256 28de5502...) di-flash ke `boot` dengan
+  `heimdall flash --boot ... --no-reboot` -> "boot upload successful". TWRP di
+  `boot` tergantikan. Hasil layar: menunggu laporan user.
