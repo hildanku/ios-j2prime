@@ -492,3 +492,4 @@ Format: tanggal - fase - perintah/aksi - hasil. Tandai **[observasi]** atau
 - CI 51825491668 (0700+0800) sukses; QEMU: bsd_init sampai mbinit, macet di waitForSystemMapper -> patch 0900.
 - CI 51827512833 gagal kompilasi (setMapperRequired protected). Akar sebenarnya: makro `super`=IOService -> IOPlatformExpert::start tak jalan. Patch 0900-j2-real-super-start.\n- CI 51833813974 (0900): IOPlatformExpert::start jalan; panic read_random di IOPMrootDomain::start -> patch 1000 (PRNG didaftarkan sebelum PE_init_iokit).
 - CI 51835814426 (1000): bsd_init sampai pipeinit/psem; panic pthread_functions NULL -> patch 1100 (stub).
+- CI 51837716561 (1100): sampai socketinit/domaininit; panic g_crypto_funcs NULL di tcp_init (AES). Perlu keputusan: corecrypto asli vs shim minimal.

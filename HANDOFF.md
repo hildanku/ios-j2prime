@@ -94,6 +94,12 @@ Diperbarui 2026-12-25 (akhir sesi 3). Bahasa kerja dengan user: **Indonesia**. L
 - Hasil run 51835814426 (patch 1000) di QEMU [observasi]: platform expert penuh jalan; `bsd_init` lewat kmeminit...mbinit ("mbinit: done"), knote_init, eventhandler_init, aio_init, pipeinit, pshm/psem_lock_init;
   lalu panic `pthread kernel extension not loaded (function table is NULL)` (pthread_init). Patch `1100-j2-pthread-stub.patch`: tabel pthread_functions minimal (init/hash proc no-op).
   Syscall pthread/psynch BELUM berfungsi (NULL); butuh libpthread/kern asli sebelum launchd. BELUM dibangun/diuji.
+- Hasil run 51837716561 (patch 1100) di QEMU [observasi]: lolos pthread_init, select_waitq_init, nwk_wq_init, dlil_init, proto_kpi_init, socketinit; panic di `domaininit` -> `in_dinit` -> `tcp_init`
+  (+0x190, `tcp_tfo_init` -> `aes_encrypt_key128`): `g_crypto_funcs == NULL` (data abort FAR 0x78 = field `ccaes_cbc_encrypt`). Kernel: `kernel-src/built/mt6737t_pth.unstripped`.
+- **KEPUTUSAN DIBUTUHKAN**: kernel butuh corecrypto (kext `com.apple.kec.corecrypto` memanggil `register_crypto_functions()` dan `register_and_init_prng()`; tak ada di xnu publik).
+  Pemakai: AES (tcp tfo), SHA1/SHA2/MD5/HMAC (libkern/crypto, code signing, exec), ccrng. Opsi: (A) bangun corecrypto portabel (apple-oss-distributions/corecrypto, CC_USE_ASM=0, ccaes_ltc/ccsha compact)
+  ke dalam kernel + daftar tabel `crypto_functions` + cckprng asli (menggantikan PRNG sementara patch 0800); (B) tulis shim minimal sendiri (AES-CBC/ECB, SHA1/256, MD5, HMAC) - lebih cepat tetapi rawan salah.
+  Selain itu masih perlu: libpthread/kern asli (psynch/bsdthread) sebelum launchd.
 - Catatan alat: alamat keras (hbreak) di skrip gdb HARUS dari kernel yang sedang diuji; kernel berbeda = alamat berbeda (sempat membuang waktu).
   Setelah `read_random` kemungkinan ada masalah berikutnya (vm_set_restrictions, bsd_init, ...): ulangi siklus gdb/QEMU.
 - Teknik debug yang berhasil: gdb `hbreak` di `assert_wait` (0x...ea790) mencetak event + rantai fp; `monitor pmemsave 0x43fce000 65536 "file"` dari gdb menyimpan konsol ramoops
