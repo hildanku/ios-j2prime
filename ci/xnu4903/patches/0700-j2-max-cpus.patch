@@ -1,0 +1,17 @@
+diff --git a/iokit/Kernel/IOPlatformExpert.cpp b/iokit/Kernel/IOPlatformExpert.cpp
+index 34714fb..fa170df 100644
+--- a/iokit/Kernel/IOPlatformExpert.cpp
++++ b/iokit/Kernel/IOPlatformExpert.cpp
+@@ -1928,6 +1928,12 @@ J2PlatformExpert::start(IOService * provider)
+ 	}
+ 	/* IOKitInitializeTime() menunggu resource IORTC (maks 30 dtk); RTC sungguhan belum ada, waktu = epoch 0. */
+ 	publishResource("IORTC", this);
++	/*
++	 * Tanpa kext AppleARMPE tidak ada IOCPUInterruptController yang memanggil ml_init_max_cpus().
++	 * ml_get_max_cpus() (commpage_populate, vm_resident, waitq) lalu tidur selamanya di
++	 * &max_cpus_initialized -> thread utama tak pernah mencapai bsd_init. Baru CPU0 yang dijalankan.
++	 */
++	ml_init_max_cpus(1);
+ 	kprintf("J2PlatformExpert: start OK\n");
+ 	return true;
+ }

@@ -73,16 +73,25 @@ Diperbarui 2026-12-25 (akhir sesi 3). Bahasa kerja dengan user: **Indonesia**. L
 - **Kernel xnu-4903 HIDUP di HP dan QEMU**: MMU, konsol ramoops, scheduler, IOKit start, `J2PlatformExpert::start provider=N51AP` OK.
 - Penyebab "diam" lama = **instruksi LSE** (clang macOS default apple-m1; Cortex-A53 tak punya) -> `-mcpu=cortex-a53` di patch 0100.
 - Bug GIC: xnu arm64 memakai timer FISIK (CNTP, PPI 30); init GIC dulu hanya PPI 27 -> tak ada tick. Diperbaiki di patch 0400 (BELUM diuji di HP).
-- **Macet sekarang** (QEMU, kernel dari run 51799127544): setelah `PE_init_iokit` kembali, thread utama tak mencapai `read_random`/`bsd_init`
-  (tak ada log lanjutan); sistem sendiri hidup (IRQ timer terambil, thread idle/maintenance/IOConfigThread jalan). Langkah yang macet
-  belum diketahui (kandidat: vm_shared_region_init, vm_commpage_init, OSKextRemoveKextBootstrap, arm_vm_prot_finalize, sfi_init).
-- Patch `0600-j2-bootstrap-markers.patch` (penanda `kb:` di tiap langkah) sudah di-push; run CI 51801957088 DIBATALKAN karena kuota
-  GitHub Actions habis. Tinggal jalankan ulang setelah kuota pulih.
+- **Macet ditemukan (akhir sesi 3, lanjutan 2026-12-26) [observasi gdb di QEMU, kernel `mt6737t_kb`]**: thread utama tidur di `assert_wait(&max_cpus_initialized)`
+  dalam `ml_get_max_cpus()` (dipanggil dari `commpage_populate`/`vm_resident`/`waitq`; marker `kb: vm_commpage_init` belum tercetak). Penyebab: tak ada kext AppleARMPE ->
+  tak ada `IOCPUInterruptController` yang memanggil `ml_init_max_cpus()`. (vm_page_wait TIDAK pernah dipanggil; dugaan lama "kehabisan halaman" salah.)
+  Bukti: gdb menulis `max_cpus_initialized=1` + `machine_info.max_cpus=1` di hit pertama `ml_get_max_cpus` -> boot lanjut melewati
+  vm_shared_region_init, vm_commpage_init, OSKextRemoveKextBootstrap, arm_vm_prot_finalize sampai `kb: before read_random`.
+- **Macet kedua [observasi]**: `read_random()` -> `lck_mtx_lock(prng.lock.mutex==NULL)` -> data abort FAR 0xb. Penyebab: `register_and_init_prng()` hanya dipanggil kext corecrypto
+  (tak ada di xnu publik); `prng_fns`/mutex tak pernah diisi.
+- **Perbaikan di repo (BELUM dibangun/diuji)**: patch `0700-j2-max-cpus.patch` (`ml_init_max_cpus(1)` di `J2PlatformExpert::start`) dan `0800-j2-prng.patch`
+  (prng_fns sementara xoshiro256** di `prng_random.c` + `j2_prng_register()` dipanggil di `kernel_bootstrap_thread` sebelum `read_random`; BUKAN kriptografis,
+  hanya untuk bring-up). Patch lolos `git apply` urut 0200/0500/0600/0700/0800 pada pohon bersih; blok PRNG dikompilasi terpisah dengan clang host (-Wall -Wextra bersih).
+  Setelah `read_random` kemungkinan ada masalah berikutnya (vm_set_restrictions, bsd_init, ...): ulangi siklus gdb/QEMU.
+- Teknik debug yang berhasil: gdb `hbreak` di `assert_wait` (0x...ea790) mencetak event + rantai fp; `monitor pmemsave 0x43fce000 65536 "file"` dari gdb menyimpan konsol ramoops
+  (tanda kutip wajib). Hati-hati: `pkill -f ...` mematikan shell sendiri; QEMU lama yang masih hidup menahan port 1234 (gdb tersambung ke QEMU basi).
 - HP: di TWRP; `cache` berisi `pack_rtc.bin` (kernel run 51785571870, tanpa perbaikan GIC PPI30/log), `boot` = loader M3h (tak berubah).
   Log HP terakhir berhenti di `J2PlatformExpert: start OK` (printf belum masuk ramoops pada kernel itu; patch 0300 memperbaikinya).
 
 ## 7. LANGKAH BERIKUTNYA (urut)
-1. Setelah kuota CI pulih: `gh workflow run xnu4903.yml --repo hildanku/ios-j2prime -f machine_config=MT6737T -f kernel_config=RELEASE`
+0. Bangun kernel dengan patch 0700+0800 (run CI baru), uji di QEMU (`--secs 60`), baca konsol `kb:`. Lalu langkah 3 bila lolos `bsd_init`.
+1. (Lama) Setelah kuota CI pulih: `gh workflow run xnu4903.yml --repo hildanku/ios-j2prime -f machine_config=MT6737T -f kernel_config=RELEASE`
    (membawa patch 0100-0600). Unduh artefak kecil: `gh run download ID --repo hildanku/ios-j2prime -n kernel-MT6737T -D DIR`
    (gh sering putus pada artefak besar 86 MB; `xnu4903-MT6737T` besar berisi log).
 2. Uji QEMU: `python3 -I scripts/qemu-j2.py KERNEL --secs 60 --out /tmp/x` (ADT GIC virt otomatis; `--hp-adt` untuk ADT HP). Lihat penanda `kb:`

@@ -484,3 +484,8 @@ Format: tanggal - fase - perintah/aksi - hasil. Tandai **[observasi]** atau
 - QEMU (kernel run 51799127544): macet antara kembalinya `PE_init_iokit` dan `read_random`; sistem hidup (15 IRQ/60 dtk).
 - Run 51801957088 (patch 0600) DIBATALKAN (kuota). HANDOFF.md bagian 6-7 diperbarui. HP di TWRP, `cache` = pack_rtc.bin.
 - Workflow kini juga mengunggah artefak kecil `kernel-<mesin>`.
+
+## 2026-12-26 (sesi 4: akar masalah macet ditemukan)
+- gdb di QEMU: thread utama tidur di `ml_get_max_cpus` (event `&max_cpus_initialized`) karena `ml_init_max_cpus` tak pernah dipanggil -> patch 0700.
+- Dengan poke gdb boot lanjut sampai `kb: before read_random`, lalu data abort di `lck_mtx_lock(NULL)` (prng.lock.mutex) -> patch 0800 (PRNG sementara).
+- Belum dibangun di CI; hasil uji akan dicatat di HANDOFF bagian 6.

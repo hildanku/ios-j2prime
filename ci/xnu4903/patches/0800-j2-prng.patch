@@ -1,0 +1,131 @@
+diff --git a/osfmk/kern/startup.c b/osfmk/kern/startup.c
+index f30dda0..e8157d5 100644
+--- a/osfmk/kern/startup.c
++++ b/osfmk/kern/startup.c
+@@ -679,6 +679,10 @@ kernel_bootstrap_thread(void)
+ 	 * Note: at this stage we can use the cryptographically secure PRNG
+ 	 * rather than early_random().
+ 	 */
++#if defined(ARM64_BOARD_CONFIG_MT6737T)
++	/* Tanpa kext corecrypto tak ada yang memanggil register_and_init_prng(): read_random() akan memakai mutex NULL. */
++	j2_prng_register();
++#endif
+ 	kprintf("kb: before read_random\n");
+ 	read_random(&vm_kernel_addrperm, sizeof(vm_kernel_addrperm));
+ 	kprintf("kb: read_random done\n");
+diff --git a/osfmk/prng/prng_random.c b/osfmk/prng/prng_random.c
+index 44c865a..d7e5034 100644
+--- a/osfmk/prng/prng_random.c
++++ b/osfmk/prng/prng_random.c
+@@ -549,6 +549,96 @@ register_and_init_prng(prng_fns_t fns)
+ 	cc_clear(sizeof(buf), buf);
+ }
+ 
++#if defined(ARM64_BOARD_CONFIG_MT6737T)
++/*
++ * PRNG sementara untuk bring-up MT6737T (ios-j2prime). Kext corecrypto (cckprng) tidak ada di xnu publik,
++ * jadi kita sediakan prng_fns sendiri: xoshiro256** yang diaduk dari buffer entropi boot + timebase.
++ * BUKAN kriptografis. Ganti dengan cckprng/ccdrbg asli begitu corecrypto tersedia.
++ */
++static uint64_t j2_prng_s[4];
++
++static inline uint64_t
++j2_rotl(uint64_t x, int k)
++{
++	return (x << k) | (x >> (64 - k));
++}
++
++static uint64_t
++j2_next(void)
++{
++	uint64_t * s = j2_prng_s;
++	uint64_t result = j2_rotl(s[1] * 5, 7) * 9;
++	uint64_t t = s[1] << 17;
++	s[2] ^= s[0];
++	s[3] ^= s[1];
++	s[1] ^= s[2];
++	s[0] ^= s[3];
++	s[2] ^= t;
++	s[3] = j2_rotl(s[3], 45);
++	return result;
++}
++
++static int
++j2_prng_addentropy(cckprng_ctx_t ctx, size_t nbytes, const void * entropy)
++{
++	const uint8_t * p = entropy;
++	uint64_t z = ml_get_timebase() ^ 0x9e3779b97f4a7c15ULL;
++	for (size_t i = 0; i < nbytes; i++) {
++		z = (z ^ p[i]) * 0x100000001b3ULL;
++		j2_prng_s[i & 3] ^= z + j2_rotl(z, 29);
++	}
++	j2_prng_s[0] ^= z;
++	if (!(j2_prng_s[0] | j2_prng_s[1] | j2_prng_s[2] | j2_prng_s[3])) {
++		j2_prng_s[0] = 0x9e3779b97f4a7c15ULL;
++	}
++	for (int i = 0; i < 16; i++) {
++		(void)j2_next();
++	}
++	ctx->bytes_since_entropy = 0;
++	return CCKPRNG_OK;
++}
++
++static int
++j2_prng_init(cckprng_ctx_t ctx, size_t nbytes, const void * seed)
++{
++	j2_prng_s[0] = 0x243f6a8885a308d3ULL;
++	j2_prng_s[1] = 0x13198a2e03707344ULL;
++	j2_prng_s[2] = 0xa4093822299f31d0ULL;
++	j2_prng_s[3] = 0x082efa98ec4e6c89ULL;
++	return j2_prng_addentropy(ctx, nbytes, seed);
++}
++
++static int
++j2_prng_generate(cckprng_ctx_t ctx, size_t nbytes, void * out)
++{
++	uint8_t * o = out;
++	while (nbytes) {
++		uint64_t r = j2_next();
++		size_t n = nbytes < 8 ? nbytes : 8;
++		for (size_t i = 0; i < n; i++) {
++			o[i] = (uint8_t)(r >> (8 * i));
++		}
++		o += n;
++		nbytes -= n;
++	}
++	ctx->bytes_generated += (uint64_t)(o - (uint8_t *)out);
++	return CCKPRNG_OK;
++}
++
++static const struct prng_fns j2_prng_fns = {
++	.init       = j2_prng_init,
++	.reseed     = j2_prng_addentropy,
++	.addentropy = j2_prng_addentropy,
++	.generate   = j2_prng_generate,
++};
++
++void
++j2_prng_register(void)
++{
++	register_and_init_prng(&j2_prng_fns);
++}
++#endif /* ARM64_BOARD_CONFIG_MT6737T */
++
+ static void
+ Reseed(void)
+ {
+diff --git a/osfmk/prng/random.h b/osfmk/prng/random.h
+index a49b6c7..095e207 100644
+--- a/osfmk/prng/random.h
++++ b/osfmk/prng/random.h
+@@ -101,6 +101,10 @@ typedef const struct prng_fns {
+ 
+ void register_and_init_prng(prng_fns_t fns);
+ 
++#if defined(ARM64_BOARD_CONFIG_MT6737T)
++void j2_prng_register(void);
++#endif
++
+ #include <kern/simple_lock.h>
+ /* Definitions for boolean PRNG */
+ #define RANDOM_BOOL_GEN_SEED_COUNT 4
