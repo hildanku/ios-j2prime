@@ -43,3 +43,15 @@ jobs:
           name: xnu4903-${{ inputs.machine_config }}
           path: out/
           retention-days: 7
+      - name: Kernel saja (unduhan kecil)
+        if: always()
+        run: |
+          mkdir -p kout
+          cp out/kernel.*.unstripped kout/ 2>/dev/null || true
+          ls -la kout
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kernel-${{ inputs.machine_config }}
+          path: kout/
+          retention-days: 7
