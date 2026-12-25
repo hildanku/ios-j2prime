@@ -209,3 +209,12 @@ Format: tanggal - fase - perintah/aksi - hasil. Tandai **[observasi]** atau
   (Mach-O arm64, dekompres complzss lolos Adler-32). Sumber publik terdekat:
   xnu-4903.270.47. Hanya BuildManifest + kernelcache yang diambil (range request).
   Detail: `phase4/M0-RESULT.md`. Alat baru: `scripts/kc_decompress.py`.
+
+## 2026-12-25 (M1 dibangun, belum di-flash)
+- **[observasi]** Shim A32 (144 B) + hello64 A64 (104 B) + `scripts/mkboot_j2.py` +
+  `scripts/build_m1.sh`; `boot_m1.img` 3.146.000 B. Diverifikasi: disassembly
+  (smc 0x82000200 -> 0x40008000), perbandingan dengan boot.img stok (ramdisk,
+  DTBH, trailer, cmdline, alamat identik; hanya kernel_size dan id berubah),
+  build deterministik. Perbaikan: r4 dimuat ulang setelah SMC. cmdline stok
+  `bootopt=64S3,32N2,32N2`. Belum di-flash; butuh izin (menimpa `boot`/TWRP).
+  Detail dan tabel hasil di `phase4/m1/README.md`.

@@ -17,3 +17,5 @@ bahan/
 
 # dump mentah dari HP (serial/IMEI mungkin ada)
 phase2/from-twrp/
+
+phase4/m1/out/
