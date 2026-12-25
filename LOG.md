@@ -338,3 +338,16 @@ Format: tanggal - fase - perintah/aksi - hasil. Tandai **[observasi]** atau
   Tahap A: 3.492.655 tick/1 MiB; B: 7.589.358 tick/2 MiB. **[dugaan]** GPT4 = 13 MHz -> ~3,6-3,9 MB/s
   untuk CMD17 per sektor (~0,13-0,14 ms/sektor). Frekuensi GPT4 belum terverifikasi.
 - **[dugaan]** CMD18 gagal karena parameter (dtyp=2, stop=1 / BLK_NUM besar) atau kondisi kartu; belum didiagnosis.
+
+## 2026-12-25 (M3 langkah 2b: diagnosis CMD18)
+- Image `boot_m3c_main.img` (md5 4a2298de...), di-dd + baca-balik cocok, HP kembali ke TWRP sendiri.
+- **[observasi]** VAR1 (CMD18, dtyp=2, stop=1, n=8, lk LBA 0x8000): perintah diterima (R1=0x900, tran, ready),
+  tetapi FIFO tetap kosong sampai batas iterasi; INT=0 (tanpa DATTMO/DATCRC), SDC_STS=1 (SDCBUSY tertahan),
+  BLK_NUM=8. Setelahnya CMD13 R1=0xb00 = kartu di state 5 (data/sending): kartu mulai kirim, controller tidak
+  menerima. CMD12 (R1b) gagal (kode 1 = SDC masih sibuk). Controller TERSANGKUT sibuk sehingga VAR2/VAR3 dan
+  tahap D (CMD17 nvram) langsung gagal dengan kode 1: hasil mereka TIDAK informatif (efek berantai).
+- **[dugaan]** CMD17 jalan (dtyp=1) sementara CMD18 (dtyp=2) tidak: kemungkinan terkait cara controller MTK
+  menangani multi-blok (auto-stop/ BLK_NUM / tuning). Belum ditentukan. Prioritas rendah: CMD17 ~3,6 MB/s cukup
+  untuk loader (puluhan MB dalam hitungan detik). Jika perlu CMD18: satu varian per boot + reset controller.
+- Tahap D (nvram 8 MiB via CMD17) belum terverifikasi; A+B (3 MiB) sudah.
+- Catatan: `boot` kini berisi image uji M3c (pass B menyerahkan ke TWRP), bukan boot stok Android.
