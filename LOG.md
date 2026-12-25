@@ -230,3 +230,6 @@ Format: tanggal - fase - perintah/aksi - hasil. Tandai **[observasi]** atau
   `phase4/M1b-DESIGN.md`. Kesalahan saya: sempat menulis berkas ke
   `ios-project-j2/phase4/m1b` (repo induk); disalin ke folder proyek, folder
   salah di repo induk harus dihapus user (hapus diblokir pemeriksa keamanan).
+- **[observasi]** M1b: `boot_m1b.img` (sha256 608a5df6...) di-flash ke `boot` ->
+  "boot upload successful" (`--no-reboot`). Menunggu HP kembali ke TWRP untuk
+  membaca pstore.
