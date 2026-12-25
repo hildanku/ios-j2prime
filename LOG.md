@@ -53,3 +53,137 @@ Format: tanggal - fase - perintah/aksi - hasil. Tandai **[observasi]** atau
   Ruang `/home` sisa ~15 GB (96% terpakai); dump eMMC (~7,3 GiB, dua
   salinan) sebaiknya ke disk lain.
 - Status: Fase 0 selesai. Belum ada perubahan apa pun di HP.
+
+## 2026-12-25 (lanjutan)
+- Commit `5759b13` (LOG.md) di-push ke svega-labs/ios-j2prime. **[observasi]**
+- mtkclient tidak ada di PyPI. Di-clone dari github.com/bkerler/mtkclient
+  (commit f591dcf, 2026-11-25) ke `~/mtk-tools/src`, dipasang ke venv
+  `~/mtk-tools/venv` (di luar repo). `~/mtk-tools/venv/bin/mtk --help` jalan.
+  **[observasi]**
+- Belum: aturan udev (`~/mtk-tools/src/Setup/Linux/*.rules`, butuh sudo ke
+  /etc/udev), belum ada koneksi BROM, belum ada dump. User termasuk grup
+  `plugdev`; grup `dialout` belum terkonfirmasi.
+- Aturan udev `/etc/udev/rules.d/52-mtk.rules` dipasang user (hanya
+  `SUBSYSTEM=="usb", ATTR{idVendor}=="0e8d", TAG+="uaccess"`) dan udev
+  di-reload. **[observasi]** Hapus file itu untuk membatalkan.
+
+## 2026-12-25 (BROM gagal, pindah ke jalur Odin/TWRP)
+- **[observasi]** mtkclient: Handshake gagal pada semua percobaan (Vol Up+Down,
+  --crash, `mtk crash`); sekali Kamakiri jalan tapi "Error on sending payload".
+  Pemantau udev: dengan Vol Up+Down HP muncul sebagai `0e8d:2000` (MT65xx
+  Preloader), lalu hilang lagi; `0e8d:0003` (BROM) tidak pernah muncul.
+  ModemManager sudah dimatikan; port USB langsung. Tidak ada tulis ke HP.
+- **[dugaan]** BROM lewat tombol tidak tersedia di HP ini; alternatif: test
+  point (bongkar HP) atau Odin + TWRP.
+- Rencana: flash TWRP lewat Download mode (Heimdall di Linux dulu; cadangan:
+  Odin di Windows fisik atau VM VirtualBox), lalu backup partisi (nvram,
+  nvdata, efs, proinfo, seccfg, dll.) dari TWRP dengan `dd` via adb.
+- TWRP diunduh (izin user) ke `~/twrp-j2prime/` (di luar repo): rilis GitHub
+  almondnguyen/android_OTA tag TWRP-3.6.1_9-grandpplte, file
+  `TWRP-3.6.1_9-grandpplte-20220313.tar`, 14714880 byte, sha256
+  `db10c2a7513f25522e4917da36285552e62e4093adddd16f2436bfc7a4dce934`;
+  isinya satu berkas `recovery.img` (14708752 byte). Build tidak resmi,
+  tanpa checksum dari penulis. **[observasi]**
+- Belum dilakukan: pasang heimdall, `heimdall detect`, flash apa pun.
+
+## 2026-12-25 (Download mode + Heimdall)
+- **[observasi]** HP di Download mode terdeteksi `04e8:685d`; `heimdall detect`
+  = Device detected; `heimdall v1.4.2 print-pit --no-reboot` (dijalankan user)
+  berhasil: session OK, PIT diunduh, 34 entri, tanpa error.
+- PIT (satuan blok 512 byte): BOOTLOADER/preloader.img (8192), nvram (16384),
+  lk (4096), secro, **seccfg** (1024), efuse, tee1, EFS, nvdata, PARAM,
+  **recovery** (offset 180224, **32768 blok = 16 MiB**, recovery.img), boot
+  (32768), md1img, md1dsp, keystore, omekeystore, proinfo, para, PERSISTENT,
+  STEADY, protect1/2, system (6307840), cache, hidden, userdata, SGPT.
+- TWRP diekstrak ke `~/twrp-j2prime/extracted/recovery.img` (14708752 byte,
+  muat di partisi recovery 16 MiB). Belum ada flash.
+- **[observasi]** Flash TWRP: percobaan 1 `heimdall flash --recovery ...` gagal
+  "Protocol initialisation failed" (tanpa tulis; sesi print-pit sebelumnya).
+  Setelah Download mode di-restart, percobaan 2 berhasil: "recovery upload
+  successful" (100%), `--no-reboot`. Recovery stok TIDAK dibackup sebelumnya.
+- Belum diverifikasi: apakah TWRP benar-benar boot (Vol Up+Home+Power tepat
+  setelah mati) dan apakah `adb shell id` di TWRP = root.
+- **[observasi, laporan user]** `adb reboot recovery` setelah boot Android
+  -> layar "No command" lalu menu recovery STOK Samsung (MMB29x): Reboot
+  system now, Reboot to bootloader, Apply update from ADB/sdcard, Wipe data,
+  Wipe cache, Mount /system, View recovery logs, Power off. Log recovery:
+  "No support single-sku", "Supported API: 3", "Manual Mode", "Applying
+  multi csc", **CSC code: XID** (Indonesia), "Verify for dm-verity hash tree".
+  => TWRP tertimpa recovery stok setelah boot Android (atau tidak menetap).
+  Tombol Vol Up user lemah tapi masih bisa dipakai (Download mode / menu).
+- **[dugaan]** Perlu masuk TWRP dari Download mode tanpa boot Android.
+
+## 2026-12-25 (firmware stok)
+- **[observasi]** Firmware stok diunduh user (SamFw) ke `bahan/rom/` (di dalam
+  folder repo tapi di-.gitignore): `SAMFW.COM_SM-G532G_XID_G532GDXS1ARF3_fac.zip`
+  (1500102203 byte, sha256
+  `a2dbdcc9a63ec6669faea82ed3d232e386e5b6fc38a63519307eb53607003389`),
+  berisi BL/AP/CP/CSC/HOME_CSC. Versi AP/BL = G532GDXS1ARF3 (sama dengan HP).
+- Dari AP diekstrak ke `~/firmware-j2prime/stock-boot-recovery/` (di luar
+  repo): `boot.img` 9963792 byte sha256 `3bd3e881...853a`, `recovery.img`
+  11561232 byte sha256 `0695ccab...3eee`, `secro.img` 135424 byte. Keduanya
+  berheader ANDROID!, muat di partisi 16 MiB. Ini jalan pulang untuk boot dan
+  recovery stok.
+- Tutorial video (via ringkasan user): flash TWRP di Odin lalu **cabut dan
+  pasang baterai** sebelum Vol Up+Home+Power. J2 Prime punya baterai lepas.
+- **[observasi]** Kombinasi tombol (termasuk lepas-pasang baterai) gagal masuk
+  TWRP; Vol Up user lemah. Opsi 2: TWRP (`recovery.img` dari tar) di-flash ke
+  partisi **boot** dengan `heimdall flash --boot ... --no-reboot` -> "boot
+  upload successful" (100%). Partisi `recovery` juga berisi TWRP.
+  boot stok untuk pemulihan: `~/firmware-j2prime/stock-boot-recovery/boot.img`
+  (sha256 3bd3e881...853a). Pemulihan: Download mode -> `heimdall flash --boot
+  <boot.img stok>`. Android TIDAK akan boot selama TWRP ada di boot.
+- Belum diverifikasi: apakah HP boot ke TWRP dari partisi boot.
+
+## 2026-12-25 (TWRP boot + backup)
+- **[observasi]** HP boot ke TWRP 3.6.1_9-0 dari partisi `boot` tanpa tombol.
+  `adb devices` awalnya kosong; setelah `adb kill-server && adb start-server`
+  status `recovery`. `adb shell id` = uid=0(root).
+- Backup read-only (`adb exec-out cat /dev/block/platform/*/by-name/<p>`) ke
+  `~/backup-j2prime/20261225/` (di luar repo), md5 perangkat = md5 lokal untuk
+  semua: nvram, nvdata, EFS, proinfo, seccfg, lk, protect1, protect2, secro,
+  para, PERSISTENT, STEADY, PARAM, keystore, omekeystore, efuse, tee1, md1img,
+  md1dsp, BOTA0-2, RESERVE2 (total 157 MB). `MANIFEST.txt`, `SHA256SUMS.txt`,
+  `partitions.txt` di folder itu. Dump berisi data unik HP (IMEI, kalibrasi):
+  JANGAN di-commit.
+- Belum: salinan kedua di disk lain; kembalikan boot stok bila ingin Android.
+- **[observasi]** Backup tambahan: `mmcblk0boot0` (4 MiB, berisi data = preloader
+  MediaTek; md5 5a3106b9...), `mmcblk0boot1` (4 MiB, semua nol),
+  `mmcblk0_first1MiB.bin` (GPT/PGPT). md5 perangkat = md5 lokal. Sebelumnya
+  preloader TERLEWAT di daftar by-name. Total 166 MB, 29 berkas.
+- Salinan kedua: `ios-rnd-for-j2-prime/backups/20261225/` (sha256 -c: 0 gagal).
+  Folder `backups/` di-.gitignore (repo GitHub svega-labs/ios-j2prime = PRIVATE,
+  tapi dump berisi IMEI/kalibrasi sehingga tidak di-commit). Kedua salinan masih
+  di disk yang sama (/home); belum ada salinan di disk lain.
+- Belum dibackup (sengaja): system, userdata, cache, hidden, boot/recovery
+  (boot/recovery stok ada di firmware `bahan/rom`).
+
+## 2026-12-25 (rapikan + Fase 2 awal)
+- Semua berkas dikumpulkan di folder ini (permintaan user): `bahan/` (firmware,
+  driver, `twrp/`, `stock-boot-recovery/`), `backups/20261225` + `backups/salinan-2`
+  (keduanya sha256 -c: 0 gagal), `scripts/` (skrip backup), `phase2/`.
+  Jalur lama `~/twrp-j2prime`, `~/firmware-j2prime`, `~/backup-j2prime` sudah
+  tidak ada; semua perintah di entri sebelumnya yang memakai jalur itu sekarang
+  berarti `bahan/twrp`, `bahan/stock-boot-recovery`, `backups/`.
+  Masih di luar folder: `~/mtk-tools` (venv tidak bisa dipindah tanpa dibuat ulang).
+- Fase 2 (hanya baca dari TWRP): lihat `phase2/FINDINGS.md`. Ringkas: UART0
+  0x11002000 ada tapi console dimatikan bootloader; RAM mulai 0x40000000;
+  device tree hidup sudah ditarik; warranty_bit sekarang 1; `/proc/last_kmsg` ada.
+- Serial HP sempat tercetak di output tool (grep dmesg); tidak ditulis ke berkas
+  yang dilacak git.
+- **[observasi]** Cek MUIC lewat TWRP: chip Samsung S2MU005, `uart_path(AP)`,
+  `/sys/class/sec/switch/uart_en`=0, adc=0x1f (USB). Tidak ada penulisan sysfs.
+  Dugaan UART via kabel JIG belum diverifikasi; detail di phase2/FINDINGS.md.
+- **[observasi]** Kernel source G532G komunitas (repo SubZero7748, dibaca lewat
+  gh api, tidak diunduh) mengonfirmasi: JIG UART OFF (523k, ADC 0x1c) / ON (619k,
+  0x1d) mengarahkan D-/D+ ke UART AP, KECUALI rustproof aktif; HP ini rustproof
+  on (`uart_en`=0). `echo 1 > /sys/class/sec/switch/uart_en` (runtime) mematikan
+  rustproof. TX/RX dan level tegangan belum diketahui. Detail: phase2/FINDINGS.md.
+- **[observasi]** last_kmsg: hanya header (boot normal). RAM console
+  0x43f00000 (64K), ramoops 0x43f10000 (896K, console 64K), minirdump 0x43ff0000.
+  TWRP tanpa /dev/mem; pstore kosong. Rencana: tes persistensi DRAM dengan panic
+  terkendali di TWRP (menunggu izin user).
+- **[observasi]** Tes panic terkendali di TWRP berhasil: HP reset sendiri,
+  kembali ke TWRP ~18 s, pstore berisi console-ramoops (65524 B) + dmesg-ramoops;
+  last_kmsg 65570 B. DRAM di area ramoops bertahan melewati reset. Jalur log
+  tanpa UART valid. Detail di phase2/FINDINGS.md.
