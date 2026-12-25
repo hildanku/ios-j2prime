@@ -285,3 +285,11 @@ Format: tanggal - fase - perintah/aksi - hasil. Tandai **[observasi]** atau
   geseran ~60 px di foto (buffer saya 3840 px sebelum buffer layer 3). Konsol
   diperbaiki: FB0=0x7fafe000, NBUF=1 (`phase4/m2/console.h`). Detail di
   `phase4/M2-RESULT.md`. M2 dianggap selesai; lanjut M3 (eMMC) sesuai permintaan user.
+
+## 2026-12-25 (M3 langkah 1 dibangun, belum di-flash)
+- **[observasi]** Referensi driver: mt_dump.c (polling eMMC). `phase4/m3/emmc.h`
+  (emmc_cmd, emmc_read1 PIO, fnv_words) + `m3_main.c` (log reg MSDC0, CMD13, baca
+  LBA0..15 + hash). Nilai hash yang diharapkan dari backup:
+  `phase4/m3/expected_lba0_15.txt` (`scripts/expected_fnv.py`). Image
+  `phase4/m3/out/boot_m3_main.img` sha256 7fbd2a6f..., diverifikasi: CMD17_RAW
+  0x2000891, tanpa SIMD, ramdisk/DT/trailer/zImage TWRP utuh. Rencana: `phase4/M3-PLAN.md`.
