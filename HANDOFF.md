@@ -91,6 +91,9 @@ Diperbarui 2026-12-25 (akhir sesi 3). Bahasa kerja dengan user: **Indonesia**. L
 - Patch `0900-j2-real-super-start.patch`: panggil `IODTPlatformExpert::start(provider)` eksplisit. BELUM dibangun/diuji. Pelajaran: jangan pakai `super::` di kelas baru di dalam berkas xnu yang mendefinisikan makro `super`.
 - Hasil run 51833813974 (patch 0900) di QEMU [observasi]: `IOPlatformExpert::start` kini jalan, tetapi `IOPMrootDomain::start` -> `read_random` -> mutex PRNG NULL (panic): PRNG harus terdaftar SEBELUM `PE_init_iokit`.
   Patch `1000-j2-prng-early.patch` memindahkan `j2_prng_register()` ke sebelum `bsd_early_init`. BELUM dibangun/diuji.
+- Hasil run 51835814426 (patch 1000) di QEMU [observasi]: platform expert penuh jalan; `bsd_init` lewat kmeminit...mbinit ("mbinit: done"), knote_init, eventhandler_init, aio_init, pipeinit, pshm/psem_lock_init;
+  lalu panic `pthread kernel extension not loaded (function table is NULL)` (pthread_init). Patch `1100-j2-pthread-stub.patch`: tabel pthread_functions minimal (init/hash proc no-op).
+  Syscall pthread/psynch BELUM berfungsi (NULL); butuh libpthread/kern asli sebelum launchd. BELUM dibangun/diuji.
 - Catatan alat: alamat keras (hbreak) di skrip gdb HARUS dari kernel yang sedang diuji; kernel berbeda = alamat berbeda (sempat membuang waktu).
   Setelah `read_random` kemungkinan ada masalah berikutnya (vm_set_restrictions, bsd_init, ...): ulangi siklus gdb/QEMU.
 - Teknik debug yang berhasil: gdb `hbreak` di `assert_wait` (0x...ea790) mencetak event + rantai fp; `monitor pmemsave 0x43fce000 65536 "file"` dari gdb menyimpan konsol ramoops

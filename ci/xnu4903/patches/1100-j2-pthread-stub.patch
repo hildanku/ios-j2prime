@@ -1,0 +1,44 @@
+diff --git a/bsd/pthread/pthread_shims.c b/bsd/pthread/pthread_shims.c
+index 2f3aadb..2a7d046 100644
+--- a/bsd/pthread/pthread_shims.c
++++ b/bsd/pthread/pthread_shims.c
+@@ -310,9 +310,39 @@ psynch_wait_wakeup(uintptr_t kwq, struct ksyn_waitq_element *kwe,
+ 
+ /* kernel (core) to kext shims */
+ 
++#if defined(ARM64_BOARD_CONFIG_MT6737T)
++/*
++ * Tabel pthread sementara untuk bring-up MT6737T (ios-j2prime): pthread.kext (libpthread, bagian kernel)
++ * tidak ada di xnu publik. Hanya inisialisasi/hash proc yang no-op; syscall pthread/psynch (NULL)
++ * BELUM berfungsi dan akan crash bila dipakai. TODO: kompilasi libpthread/kern ke dalam kernel.
++ */
++static void
++j2_pthread_init_nop(void)
++{
++}
++
++static void
++j2_pth_proc_nop(proc_t p)
++{
++	(void)p;
++}
++
++static const struct pthread_functions_s j2_pthread_functions = {
++	.version = PTHREAD_FUNCTIONS_TABLE_VERSION,
++	.pthread_init = j2_pthread_init_nop,
++	.pth_proc_hashinit = j2_pth_proc_nop,
++	.pth_proc_hashdelete = j2_pth_proc_nop,
++};
++#endif
++
+ void
+ pthread_init(void)
+ {
++#if defined(ARM64_BOARD_CONFIG_MT6737T)
++	if (!pthread_functions) {
++		pthread_functions = &j2_pthread_functions;
++	}
++#endif
+ 	if (!pthread_functions) {
+ 		panic("pthread kernel extension not loaded (function table is NULL).");
+ 	}
