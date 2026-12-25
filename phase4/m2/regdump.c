@@ -13,11 +13,14 @@ void hello_main(void)
 	rd("OVL_ROI_SIZE  ", OVL0 + 0x020);
 	rd("OVL_DATAPATH  ", OVL0 + 0x024);
 	rd("OVL_SRC_CON   ", OVL0 + 0x02c);
-	rd("OVL_L0_CON    ", OVL0 + 0x030);
-	rd("OVL_L0_SRCSIZE", OVL0 + 0x038);
-	rd("OVL_L0_OFFSET ", OVL0 + 0x03c);
-	rd("OVL_L0_PITCH  ", OVL0 + 0x044);
-	rd("OVL_L0_ADDR   ", OVL0 + 0xf40);
+	for (int l = 0; l < 4; l++) {		/* tiap layer: +0x20 (CON/SRC_SIZE/OFFSET/PITCH), ADDR +0xf40+0x20*l */
+		log_s("-- layer "); log_c('0' + l); log_c('\n');
+		rd("  CON         ", OVL0 + 0x030 + 0x20 * l);
+		rd("  SRC_SIZE    ", OVL0 + 0x038 + 0x20 * l);
+		rd("  OFFSET      ", OVL0 + 0x03c + 0x20 * l);
+		rd("  PITCH       ", OVL0 + 0x044 + 0x20 * l);
+		rd("  ADDR        ", OVL0 + 0xf40 + 0x20 * l);
+	}
 	rd("RDMA_GLOBAL   ", RDMA0 + 0x010);
 	rd("RDMA_SIZE0    ", RDMA0 + 0x014);
 	rd("RDMA_SIZE1    ", RDMA0 + 0x018);

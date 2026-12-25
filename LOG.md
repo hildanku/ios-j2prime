@@ -274,3 +274,9 @@ Format: tanggal - fase - perintah/aksi - hasil. Tandai **[observasi]** atau
   L0_PITCH 0x44, L0_SRC_SIZE 0x38, L0_CON 0x30; RDMA MEM_START 0xf00, PITCH 0x2c)
   untuk mendapat alamat/pitch scanout pasti. `phase4/m2/regdump.c` dibangun
   (`./scripts/build_m2.sh regdump`), belum dijalankan.
+- **[observasi]** Dump register OVL0 (run regdump v1, last_kmsg hw_status 2): EN=1,
+  ROI=0x03c0021c (540x960), SRC_CON=0x9 (layer 0 DAN layer 3 aktif), L0_CON=0x21ff,
+  L0_PITCH=0x00ff0880 (pitch 2176 B = 544 px; byte 0xff = alpha), L0_ADDR=0x7f900000;
+  RDMA0: GLOBAL=0x101, SIZE0=0x21c, SIZE1=0x3c0, MEM_CON/PITCH/START=0 (direct link).
+  Kontradiksi dengan foto (teks tegak => pitch efektif 540): kemungkinan layer 3
+  (aktif) yang terlihat; dump v2 membaca layer 0-3.
