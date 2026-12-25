@@ -453,3 +453,12 @@ Format: tanggal - fase - perintah/aksi - hasil. Tandai **[observasi]** atau
 - `scripts/build_m3h.sh kernel-src/built/mt6737t_a53.unstripped` -> `pack_h.bin` 8.476.160 B (md5 8ef58a31..., sha256 6121ace1...,
   extent 0x888000, verifikasi host OK). Image `boot_m3h_main.img` TIDAK berubah (md5 2b8f1091, sudah di HP). BELUM ditulis ke HP:
   menunggu izin user (cache p27 saja).
+
+## 2026-12-25 (sesi 3: KERNEL xnu-4903 HIDUP DI HP)
+- Izin user "Ya, tulis & reboot". Ditulis: `pack_h.bin` (8.476.160 B, md5 8ef58a31..., sha256 6121ace1...) ke awal `cache` p27 (/cache
+  di-umount, readlink -> mmcblk0p27), baca-balik md5 cocok; `adb reboot`; HP kembali ke TWRP sendiri.
+- **[observasi]** last_kmsg: loader M3h memuat 8 segmen + ADT (semua hash cocok), CNTPCT BEKU -> BERJALAN, lompat ke entry PA 0x44098098,
+  lalu **konsol ramoops kernel terisi**: `panic: Unable to find driver for this platform: "N51AP"`, Boot args, Kernel version
+  ...RELEASE_ARM64_MT6737T. HASIL IDENTIK dengan QEMU cortex-a53. Penyebab "diam" (LSE) terbukti benar dan sudah diperbaiki.
+- Berikutnya (M5c): platform expert minimal (subclass IODTPlatformExpert + personality di iokit/KernelConfigTables.cpp, skor > 0),
+  build CI, uji QEMU dulu lalu HP. Lalu root device / launchd (M6).
