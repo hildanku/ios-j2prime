@@ -477,3 +477,10 @@ Format: tanggal - fase - perintah/aksi - hasil. Tandai **[observasi]** atau
 - **[observasi]** last_kmsg HP IDENTIK dengan QEMU sampai `J2PlatformExpert: start OK`. Setelah itu tak ada log (WDT 28 dtk
   memotong sebelum penantian IORTC 30 dtk habis; tidak diketahui apakah timer/GIC HP menembak). Tidak ada panic.
 - CI run 51785571870: menambah `publishResource("IORTC")` di J2PlatformExpert. Berikutnya: uji QEMU, tulis ke HP (izin), lihat log lanjut.
+
+## 2026-12-25 (akhir sesi 3: berhenti, kuota GitHub Actions habis)
+- Temuan sesi: LSE (0100), platform expert (0200), GIC offset/printf->ramoops (0300), PPI 30 (0400), log boot (0500), penanda kb: (0600).
+  Bug 0500: makro log mengaktifkan `bsd_init_kprintf` -> titik koma hilang di `sysctl_mib_init()` (diperbaiki).
+- QEMU (kernel run 51799127544): macet antara kembalinya `PE_init_iokit` dan `read_random`; sistem hidup (15 IRQ/60 dtk).
+- Run 51801957088 (patch 0600) DIBATALKAN (kuota). HANDOFF.md bagian 6-7 diperbarui. HP di TWRP, `cache` = pack_rtc.bin.
+- Workflow kini juga mengunggah artefak kecil `kernel-<mesin>`.

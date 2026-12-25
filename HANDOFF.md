@@ -1,6 +1,6 @@
 # HANDOFF - iOS di Samsung SM-G532G (J2 Prime / Grand Prime Plus)
 
-Diperbarui 2026-12-25 (akhir sesi 2). Bahasa kerja dengan user: **Indonesia**. Label: **[observasi]** = terukur/terbukti,
+Diperbarui 2026-12-25 (akhir sesi 3). Bahasa kerja dengan user: **Indonesia**. Label: **[observasi]** = terukur/terbukti,
 **[dugaan]** = belum terbukti. Baca juga `LOG.md` (kronologi lengkap), `PLAN.md`, `phase4/PLAN.md`, `phase4/M4-DESIGN.md`,
 `phase4/M5-PLAN.md`, `phase2/FINDINGS.md`. Repo: `/home/svega/Documents/projects/code/ios-project-j2/ios-rnd-for-j2-prime`
 (repo git sendiri, bersarang di repo induk `ios-project-j2`; remote `git@github.com:svega-labs/ios-j2prime.git`, PRIVATE,
@@ -69,24 +69,29 @@ sudah di-push sampai commit terbaru; branch `main`).
   + `0100-mt6737t-board.patch` (config MT6737T, GICv2 di `sleh_irq`: PPI 27/30 -> `rtclock_intr`, konsol ramoops, tbd_ops).
   Penting: xnu-4903 SUDAH mendukung BCM2837 sebagai cetakan Cortex-A53.
 
-## 6. MASALAH SAAT INI
-Kernel MT6737T dijalankan di HP (loader OK, counter OK) tetapi **tidak ada keluaran sama sekali** di ramoops, lalu WDT mereset.
-Berarti hang/exception sebelum `serial_init` (di `start.s`, transisi MMU, `arm_vm_init`, awal `arm_init`). Tidak ada konsol di fase itu.
-**[dugaan]** bug di boot paling awal (MMU/page table/asumsi memori), bukan di loader.
+## 6. STATUS TERKINI (akhir sesi 3, 2026-12-25) [observasi kecuali ditandai]
+- **Kernel xnu-4903 HIDUP di HP dan QEMU**: MMU, konsol ramoops, scheduler, IOKit start, `J2PlatformExpert::start provider=N51AP` OK.
+- Penyebab "diam" lama = **instruksi LSE** (clang macOS default apple-m1; Cortex-A53 tak punya) -> `-mcpu=cortex-a53` di patch 0100.
+- Bug GIC: xnu arm64 memakai timer FISIK (CNTP, PPI 30); init GIC dulu hanya PPI 27 -> tak ada tick. Diperbaiki di patch 0400 (BELUM diuji di HP).
+- **Macet sekarang** (QEMU, kernel dari run 51799127544): setelah `PE_init_iokit` kembali, thread utama tak mencapai `read_random`/`bsd_init`
+  (tak ada log lanjutan); sistem sendiri hidup (IRQ timer terambil, thread idle/maintenance/IOConfigThread jalan). Langkah yang macet
+  belum diketahui (kandidat: vm_shared_region_init, vm_commpage_init, OSKextRemoveKextBootstrap, arm_vm_prot_finalize, sfi_init).
+- Patch `0600-j2-bootstrap-markers.patch` (penanda `kb:` di tiap langkah) sudah di-push; run CI 51801957088 DIBATALKAN karena kuota
+  GitHub Actions habis. Tinggal jalankan ulang setelah kuota pulih.
+- HP: di TWRP; `cache` berisi `pack_rtc.bin` (kernel run 51785571870, tanpa perbaikan GIC PPI30/log), `boot` = loader M3h (tak berubah).
+  Log HP terakhir berhenti di `J2PlatformExpert: start OK` (printf belum masuk ramoops pada kernel itu; patch 0300 memperbaikinya).
 
 ## 7. LANGKAH BERIKUTNYA (urut)
-1. **QEMU untuk debug boot awal**: user diminta menjalankan `sudo apt install qemu-system-arm gdb-multiarch` (belum
-   terpasang; sudo tak bisa dari agen). Harness: `scripts/qemu-j2.py` (belum ditulis): `qemu-system-aarch64 -M virt -cpu cortex-a53
-   -m 1G` (RAM mulai 0x40000000 seperti HP), muat segmen pack dengan `-device loader,addr=...` (simulasi `verify_kernpack.py`),
-   stub kecil `x0=boot_args; br entry` di EL1, `-s -S` + gdb + `-d int,guest_errors` untuk ESR/ELR/FAR dan baca string panic.
-   Referensi: `../tools/qemu-sweet.py` (repo induk). GIC QEMU di 0x08000000 (beda dari HP): irrelevan untuk boot awal.
-2. Alternatif tanpa QEMU: breadcrumb di `start.s` (MMU-off, tulis ke ramoops 0x43fce000 atau FB 0x7fafe000) via patch di
-   `ci/xnu4903/patches/`, build CI (~10 mnt), uji HP.
-3. Setelah kernel hidup: konsol ramoops/FB, `cpus=1`, GIC/timer tick, lalu IOKit platform driver minimal, `rootdev` HFS+ dari
-   IPSW (M6), launchd.
-4. Sisa tebakan di ADT: `chip-id` 0x8960, `bus/memory-frequency`; `stub libfirehose_kernel` (os_log kernel mati; stub
-   `_Block_*`/`_NSConcrete*Block` bisa bermasalah saat runtime).
-5. Opsional: salin backup ke disk lain; user menghapus `../phase4`.
+1. Setelah kuota CI pulih: `gh workflow run xnu4903.yml --repo svega-labs/ios-j2prime -f machine_config=MT6737T -f kernel_config=RELEASE`
+   (membawa patch 0100-0600). Unduh artefak kecil: `gh run download ID --repo svega-labs/ios-j2prime -n kernel-MT6737T -D DIR`
+   (gh sering putus pada artefak besar 86 MB; `xnu4903-MT6737T` besar berisi log).
+2. Uji QEMU: `python3 -I scripts/qemu-j2.py KERNEL --secs 60 --out /tmp/x` (ADT GIC virt otomatis; `--hp-adt` untuk ADT HP). Lihat penanda `kb:`
+   untuk langkah yang macet, perbaiki. Analisis: `scripts/kdis.py KERNEL ADDR`, gdb lewat `--gdb` atau `--extra=-s`.
+3. Bila QEMU melewati `bsd_init`: `scripts/build_m3h.sh KERNEL` -> pack baru; tulis ke `cache` p27 (izin user + sha256, baca-balik
+   `count=ceil(N/4096)`), baca `last_kmsg`. Ini menguji GIC/timer asli HP.
+4. Lalu `phase4/M6-DESIGN.md` (hasil riset sub agent): ramdisk `rd=md0` + mockfs dulu, port HFS (tak ada di xnu publik), driver MSDC,
+   resource IORTC sudah dipublikasikan tetapi log menunjukkan peringatan "IOResources: not registry member" (periksa).
+5. Ide percepatan CI: cache build (ccache), artefak kecil (sudah ada). QEMU tak bisa uji GIC/MSDC asli HP.
 
 ## 8. Build/CI (GitHub Actions, repo svega-labs/ios-j2prime)
 - Workflow `.github/workflows/xnu4903.yml` (`workflow_dispatch`: `machine_config` BCM2837|MT6737T, `kernel_config` RELEASE),
