@@ -400,3 +400,18 @@ Format: tanggal - fase - perintah/aksi - hasil. Tandai **[observasi]** atau
   Undefined (os_log kernel mati; 24 simbol termasuk `_Block_*`, `_NSConcrete*Block`). Sisa galat make = salinan
   lldbmacros ke dSYM saja. Artefak lokal: `kernel-src/built/bcm2837.unstripped` (gitignored).
 - Berikutnya: board config `MT6737T` (salin pola BCM2837), loader memuat Mach-O ini (segmen dari load command), uji QEMU.
+
+## 2026-12-25 (M5b: xnu-4903 MT6737T DIBANGUN di CI)
+- Patch `ci/xnu4903/patches/0100-mt6737t-board.patch` (10 berkas): `MASTER.arm64.mt6737t`, `MakeInc.def`,
+  `board_config.h` + `MT6737T.h` (`CORE_NCTRS 6`), `proc_reg.h`/`machine_routines.c` (MT6737T = Cortex-A53 seperti
+  BCM2837), `pe_identify_machine.c` (tbd_ops "mt6737t-io", GICv2 init: GICD +0x1000, GICC +0x2000 dari gPicBase),
+  `sleh.c` (`sleh_irq` baca GICC_IAR, PPI 27/30 -> `rtclock_intr`, lainnya di-mask, EOI), `pe_serial.c`
+  (konsol = zona console ramoops 0x43fce000, header 'DBGC'). Diterapkan bersih ke source asli.
+- **[observasi]** Run 51776197175 (MACHINE_CONFIG=MT6737T, RELEASE): sukses; `kernel.release.mt6737t.unstripped`
+  Mach-O arm64 (8,1 MB; lokal `kernel-src/built/mt6737t.unstripped`, sha256 5454a78c...), entry/segmen sama dengan
+  build BCM2837. Disassembly `sleh_irq` membuktikan jalur GIC masuk (`and w9,w20,#0x3ff; cmp #30; ccmp #27; bl
+  _rtclock_intr`), sedangkan build BCM2837 memakai `blr` ke interrupt_handler. String "mt6737t-io" ada di kernel.
+  Simbol gic_* tidak terlihat karena LTO meng-inline.
+- BELUM DIJALANKAN di HP. Menunggu: (1) HP kembali ke TWRP; (2) percobaan CPUXGPT (fakekern, pack 34.304 B, dibangun):
+  nyalakan counter arch timer lewat SMC ATF 0x82000201 (INDEX 0x10200674, CTL 0x10200670, CLK_DIV1|EN) dan lihat
+  apakah CNTPCT berjalan; (3) loader yang memuat Mach-O dari load command.
