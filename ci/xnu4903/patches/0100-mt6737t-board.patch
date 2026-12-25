@@ -1,0 +1,397 @@
+--- a/config/MASTER.arm64.mt6737t
++++ b/config/MASTER.arm64.mt6737t
+@@ -0,0 +1,91 @@
++#
++# Mach Operating System
++# Copyright (c) 1986 Carnegie-Mellon University
++# Copyright 2001-2016 Apple Inc.
++#
++# All rights reserved.  The CMU software License Agreement
++# specifies the terms and conditions for use and redistribution.
++#  
++######################################################################
++#
++#  Master Apple configuration file (see the master machine independent
++#  configuration file for a description of the file format).
++#
++######################################################################
++#  
++#  Standard Apple OS Configurations:
++#  -------- ----- -- ---------------
++#
++#  KERNEL_BASE =    [ arm64 xsmall config_embedded config_requires_u32_munging config_zcache ]
++#  KERNEL_RELEASE = [ KERNEL_BASE ]
++#  KERNEL_DEV =     [ KERNEL_BASE development mach_assert config_xnupost proc_ref_debug os_reason_debug pgtrace ]
++#  KERNEL_DEBUG =   [ KERNEL_BASE debug mach_assert config_xnupost config_ltable_stats config_ltable_debug config_waitq_stats config_workloop_debug config_waitq_debug pgtrace ]
++#  BSD_BASE =       [ mach_bsd config_workqueue psynch config_proc_uuid_policy config_personas ]
++#  BSD_RELEASE =    [ BSD_BASE no_printf_str no_kprintf_str secure_kernel ]
++#  BSD_DEV =        [ BSD_BASE config_imageboot config_coredump pgo config_vnguard ]
++#  BSD_DEBUG =      [ BSD_BASE config_imageboot config_coredump pgo config_vnguard ]
++#  FILESYS_BASE =   [ devfs fifo fs_compression config_mnt_rootsnap config_protect config_fse routefs quota namedstreams ]
++#  FILESYS_RELEASE= [ FILESYS_BASE ]
++#  FILESYS_DEV =    [ FILESYS_BASE fdesc ]
++#  FILESYS_DEBUG =  [ FILESYS_BASE fdesc ]
++#  NFS =            [ nfsclient nfsserver ]
++#  NETWORKING =     [ inet tcpdrop_synfin bpfilter inet6 ipv6send if_bridge traffic_mgt dummynet ah_all_crypto if_fake ]
++#  NETWORKING_RELEASE = [ NETWORKING ]
++#  NETWORKING_DEV = [ NETWORKING_RELEASE packet_mangler ]
++#  NETWORKING_DEBUG = [ NETWORKING_DEV ]
++#  VPN =            [ ipsec flow_divert necp content_filter ]
++#  PF =             [ pf ]
++#  MULTIPATH =      [ multipath mptcp ]
++#  IOKIT_BASE =     [ iokit iokitcpp no_kextd no_kernel_hid config_sleep ]
++#  IOKIT_RELEASE =  [ IOKIT_BASE ]
++#  IOKIT_DEV =      [ IOKIT_BASE iokitstats iotracking ]
++#  IOKIT_DEBUG =    [ IOKIT_BASE iokitstats iotracking]
++#  LIBKERN_BASE =   [ libkerncpp config_kec_fips zlib crypto_sha2 ]
++#  LIBKERN_RELEASE =[ LIBKERN_BASE ]
++#  LIBKERN_DEV =    [ LIBKERN_BASE iotracking ]
++#  LIBKERN_DEBUG =  [ LIBKERN_BASE iotracking ]
++#  PERF_DBG_BASE =  [ mach_kdp config_serial_kdp kperf kpc ]
++#  PERF_DBG_RELEASE=[ PERF_DBG_BASE ist_kdebug ]
++#  PERF_DBG_DEV =   [ PERF_DBG_BASE config_dtrace zleaks kdp_interactive_debugging alternate_debugger interrupt_masked_debug ]
++#  PERF_DBG_DEBUG = [ PERF_DBG_BASE config_dtrace zleaks kdp_interactive_debugging alternate_debugger interrupt_masked_debug ]
++#  MACH_BASE =      [ mach slidable config_ecc_logging vc_progress_white mdebug ipc_debug importance_inheritance config_atm config_coalitions config_iosched config_library_validation config_sysdiagnose config_telemetry config_mach_bridge_recv_time config_quiesce_counter ]
++#  MACH_RELEASE =   [ MACH_BASE config_skip_precise_user_kernel_time debugger_for_zone_info ]
++#  MACH_DEV =       [ MACH_BASE task_zone_info config_io_accounting importance_trace ]
++#  MACH_DEBUG =     [ MACH_BASE task_zone_info config_io_accounting importance_trace importance_debug ]
++#  SCHED_BASE =     [ config_sched_traditional config_sched_multiq config_sched_deferred_ast ]
++#  SCHED_RELEASE =  [ SCHED_BASE ]
++#  SCHED_DEV =      [ SCHED_BASE ]
++#  SCHED_DEBUG =    [ SCHED_BASE config_sched_grrr config_sched_proto ]
++#  VM_BASE =        [ vm_pressure_events jetsam freeze memorystatus config_code_decryption phantom_cache config_secluded_memory config_background_queue config_cs_validation_bitmap]
++#  VM_RELEASE =     [ VM_BASE ]
++#  VM_DEV =         [ VM_BASE dynamic_codesigning ]
++#  VM_DEBUG =       [ VM_BASE dynamic_codesigning ]
++#  SECURITY =       [ config_macf kernel_integrity ]
++#  RELEASE =        [ KERNEL_RELEASE BSD_RELEASE FILESYS_RELEASE SKYWALK_RELEASE NETWORKING_RELEASE PF MULTIPATH VPN IOKIT_RELEASE LIBKERN_RELEASE PERF_DBG_RELEASE MACH_RELEASE SCHED_RELEASE VM_RELEASE SECURITY ]
++#  DEVELOPMENT =    [ KERNEL_DEV     BSD_DEV     FILESYS_DEV NFS SKYWALK_DEV     NETWORKING_DEV PF MULTIPATH VPN IOKIT_DEV     LIBKERN_DEV     PERF_DBG_DEV     MACH_DEV     SCHED_DEV     VM_DEV     SECURITY ]
++#  DEBUG =          [ KERNEL_DEBUG   BSD_DEBUG   FILESYS_DEBUG   SKYWALK_DEBUG   NETWORKING_DEBUG PF MULTIPATH VPN IOKIT_DEBUG   LIBKERN_DEBUG   PERF_DBG_DEBUG   MACH_DEBUG   SCHED_DEBUG   VM_DEBUG   SECURITY ]
++#  KASAN =          [ DEVELOPMENT ]
++#
++######################################################################
++#
++machine		"arm64"						# <arm64>
++
++makeoptions	OSFMK_MACHINE = "arm64"				# <mach>
++
++options		COUNT_SYSCALLS		# count bsd system calls 	# <countcalls>
++options     TRASH_VFP_ON_SAVE   # <debug,trash_vfp>
++options		ALTERNATE_DEBUGGER	# <alternate_debugger>
++
++options   CONFIG_VNODES=1024		# <xsmall>
++
++options   CONFIG_FREEZE_SUSPENDED_MIN=4		# <xsmall>
++
++options	  CONFIG_MACH_APPROXIMATE_TIME
++
++options   CONFIG_KERNEL_INTEGRITY		# <kernel_integrity>
++
++options   INTERRUPT_MASKED_DEBUG=1			#      # <interrupt_masked_debug>
++
++options CONFIG_PGTRACE                                      # <pgtrace>
++options CONFIG_PGTRACE_NONKEXT                              # <pgtrace_nonkext>
++pseudo-device   pgtrace     1   init    pgtrace_dev_init    # <pgtrace_nonkext>
+--- a/makedefs/MakeInc.def
++++ b/makedefs/MakeInc.def
+@@ -24,7 +24,7 @@
+ SUPPORTED_X86_64H_MACHINE_CONFIGS = NONE
+ 
+ SUPPORTED_ARM_MACHINE_CONFIGS = S7002 T8002 T8004
+-SUPPORTED_ARM64_MACHINE_CONFIGS = S5L8960X T7000 T7001 S8000 S8001 T8010 T8011 BCM2837
++SUPPORTED_ARM64_MACHINE_CONFIGS = S5L8960X T7000 T7001 S8000 S8001 T8010 T8011 BCM2837 MT6737T
+ 
+ 
+ #
+@@ -61,6 +61,7 @@
+ MACHINE_FLAGS_ARM64_T8010 = -DARM64_BOARD_CONFIG_T8010 -mcpu=hurricane
+ MACHINE_FLAGS_ARM64_T8011 = -DARM64_BOARD_CONFIG_T8011 -mcpu=hurricane
+ MACHINE_FLAGS_ARM64_BCM2837 = -DARM64_BOARD_CONFIG_BCM2837
++MACHINE_FLAGS_ARM64_MT6737T = -DARM64_BOARD_CONFIG_MT6737T
+ 
+ 
+ #
+--- a/osfmk/arm/proc_reg.h
++++ b/osfmk/arm/proc_reg.h
+@@ -184,7 +184,7 @@
+ #define __PLATFORM_WKDM_ALIGNMENT_BOUNDARY__ (64)
+ #define __ARM_CLUSTER_COUNT__ 2
+ 
+-#elif defined (BCM2837)
++#elif defined (BCM2837) || defined (MT6737T)
+ #define __ARM_ARCH__    8
+ #define __ARM_VMSA__    8
+ #define __ARM_SMP__     1
+@@ -328,7 +328,7 @@
+ 
+ #define DFSR_WRITE              0x00000800      /* write data abort fault */
+ 
+-#if defined (ARMA7) || defined (APPLE_ARM64_ARCH_FAMILY) || defined (BCM2837)
++#if defined (ARMA7) || defined (APPLE_ARM64_ARCH_FAMILY) || defined (BCM2837) || defined (MT6737T)
+ 
+ #define TEST_FSR_VMFAULT(status)        \
+ 	                        (((status) == FSR_PFAULT)       \
+@@ -538,7 +538,7 @@
+ #define L2_SWAY (L2_CSIZE - L2_NWAY)            /* set size 1<<L2_SWAY */
+ #define L2_NSET (L2_SWAY - L2_CLINE)            /* lines per way 1<<L2_NSET */
+ 
+-#elif defined (BCM2837) /* Raspberry Pi 3 */
++#elif defined (BCM2837) || defined (MT6737T) /* Raspberry Pi 3 */
+ 
+ /* I-Cache. We don't have detailed spec so we just follow the ARM technical reference. */
+ #define MMU_I_CLINE     6
+--- a/osfmk/arm64/machine_routines.c
++++ b/osfmk/arm64/machine_routines.c
+@@ -1845,7 +1845,7 @@
+ void
+ fiq_context_bootstrap(boolean_t enable_fiq)
+ {
+-#if defined(APPLE_ARM64_ARCH_FAMILY) || defined(BCM2837)
++#if defined(APPLE_ARM64_ARCH_FAMILY) || defined(BCM2837) || defined(MT6737T)
+ 	/* Could fill in our own ops here, if we needed them */
+ 	uint64_t        ticks_per_sec, ticks_per_event, events_per_sec;
+ 	uint32_t        bit_index;
+--- a/osfmk/arm64/sleh.c
++++ b/osfmk/arm64/sleh.c
+@@ -1371,6 +1371,29 @@
+ 	exception_triage(exception, codes, numcodes);
+ }
+ 
++#if defined(MT6737T)
++extern uint32_t mt6737t_gic_ack(void);
++extern void mt6737t_gic_eoi(uint32_t);
++extern void mt6737t_gic_mask(uint32_t);
++/* Tanpa driver IOKit AIC: IRQ GICv2 ditangani di kernel; PPI timer virtual/fisik = tick scheduler (seperti FIQ di SoC Apple). */
++static void
++mt6737t_irq(cpu_data_t *cdp)
++{
++	uint32_t iar = mt6737t_gic_ack();
++	uint32_t id = iar & 0x3ff;
++
++	if (id == 27 || id == 30) {
++		cdp->cpu_decrementer = -1;
++		rtclock_intr(TRUE);
++	} else if (id < 1020) {
++		mt6737t_gic_mask(id);   /* belum ada penangan: matikan supaya tidak banjir */
++	}
++	if (id < 1020) {
++		mt6737t_gic_eoi(iar);
++	}
++}
++#endif /* defined(MT6737T) */
++
+ void
+ sleh_irq(arm_saved_state_t *state)
+ {
+@@ -1386,10 +1409,14 @@
+ 	sleh_interrupt_handler_prologue(state, DBG_INTR_TYPE_OTHER);
+ 
+ 	/* Run the registered interrupt handler. */
++#if defined(MT6737T)
++	mt6737t_irq(cdp);
++#else
+ 	cdp->interrupt_handler(cdp->interrupt_target,
+ 	    cdp->interrupt_refCon,
+ 	    cdp->interrupt_nub,
+ 	    cdp->interrupt_source);
++#endif
+ 
+ 	/* We use interrupt timing as an entropy source. */
+ 	timestamp = ml_get_timebase();
+--- a/pexpert/arm/pe_identify_machine.c
++++ b/pexpert/arm/pe_identify_machine.c
+@@ -325,6 +325,10 @@
+ static struct tbd_ops    bcm2837_funcs = {NULL, NULL, NULL};
+ #endif /* defined(ARM_BOARD_CLASS_BCM2837) */
+ 
++#if defined(ARM_BOARD_CLASS_MT6737T)
++static struct tbd_ops    mt6737t_funcs = {NULL, NULL, NULL};
++#endif /* defined(ARM_BOARD_CLASS_MT6737T) */
++
+ vm_offset_t     gPicBase;
+ vm_offset_t     gTimerBase;
+ vm_offset_t     gSocPhys;
+@@ -584,6 +588,37 @@
+ 	return 1;
+ }
+ 
++#if defined(ARM_BOARD_CLASS_MT6737T)
++/*
++ * GICv2 minimal (MT6737T): hanya PPI timer virtual (27) yang dipakai kernel untuk tick; interupsi perangkat lain
++ * baru lewat driver IOKit nanti. gPicBase = 0x10220000: GICD +0x1000, GICC +0x2000.
++ */
++#define MT6737T_GICD32(o) (*(volatile uint32_t *)(gPicBase + MT6737T_GICD_OFF + (o)))
++#define MT6737T_GICD8(o)  (*(volatile uint8_t *)(gPicBase + MT6737T_GICD_OFF + (o)))
++#define MT6737T_GICC32(o) (*(volatile uint32_t *)(gPicBase + MT6737T_GICC_OFF + (o)))
++void
++mt6737t_gic_init(boolean_t boot_cpu)
++{
++	if (gPicBase == 0) {
++		return;
++	}
++	if (boot_cpu) {
++		MT6737T_GICD32(0x000) = 0;                 /* GICD_CTLR: matikan selagi konfigurasi */
++	}
++	MT6737T_GICD8(0x400 + MT6737T_PPI_VTIMER) = 0xa0;    /* GICD_IPRIORITYR (per-CPU untuk PPI) */
++	MT6737T_GICD32(0x100) = (1u << MT6737T_PPI_VTIMER);  /* GICD_ISENABLER0 */
++	MT6737T_GICC32(0x004) = 0xf0;                         /* GICC_PMR */
++	MT6737T_GICC32(0x008) = 0;                            /* GICC_BPR */
++	MT6737T_GICC32(0x000) = 1;                            /* GICC_CTLR: aktifkan CPU interface */
++	if (boot_cpu) {
++		MT6737T_GICD32(0x000) = 1;                 /* GICD_CTLR: aktifkan */
++	}
++}
++uint32_t mt6737t_gic_ack(void) { return MT6737T_GICC32(0x00c); }            /* GICC_IAR */
++void mt6737t_gic_eoi(uint32_t iar) { MT6737T_GICC32(0x010) = iar; }          /* GICC_EOIR */
++void mt6737t_gic_mask(uint32_t id) { MT6737T_GICD32(0x180 + (id / 32) * 4) = 1u << (id % 32); }  /* GICD_ICENABLER */
++#endif /* defined(ARM_BOARD_CLASS_MT6737T) */
++
+ uint32_t
+ pe_arm_init_interrupts(void *args)
+ {
+@@ -596,6 +631,10 @@
+ 		}
+ 	}
+ 
++#if defined(ARM_BOARD_CLASS_MT6737T)
++	mt6737t_gic_init(args != NULL);
++#endif
++
+ 	return pe_arm_init_timer(args);
+ }
+ 
+@@ -688,6 +727,11 @@
+ 		tbd_funcs = &bcm2837_funcs;
+ 	} else
+ #endif
++#if defined(ARM_BOARD_CLASS_MT6737T)
++	if (!strcmp(gPESoCDeviceType, "mt6737t-io")) {
++		tbd_funcs = &mt6737t_funcs;
++	} else
++#endif
+ 	return 0;
+ 
+ 	if (args != NULL) {
+--- a/pexpert/arm/pe_serial.c
++++ b/pexpert/arm/pe_serial.c
+@@ -786,6 +786,43 @@
+ };
+ 
+ #endif /* PI3_UART */
++
++/****************************************************************************/
++#ifdef  MT6737T
++/* Konsol "serial" = zona console ramoops (persistent_ram). Header: sig 'DBGC', start, size; data mulai +12. */
++static volatile uint32_t *mt6737t_rc;
++#define MT6737T_RC_SIG  0x43474244u
++static void
++mt6737t_rc_init(void)
++{
++	if (mt6737t_rc[0] != MT6737T_RC_SIG) {
++		mt6737t_rc[0] = MT6737T_RC_SIG;
++		mt6737t_rc[1] = 0;
++		mt6737t_rc[2] = 0;
++	}
++}
++static int mt6737t_rc_tr0(void) { return 1; }
++static int mt6737t_rc_rr0(void) { return 0; }
++static int mt6737t_rc_rd0(void) { return 0; }
++static void
++mt6737t_rc_td0(int c)
++{
++	uint32_t n = mt6737t_rc[2];
++	if (n < MT6737T_RAMOOPS_SIZE - 12) {
++		((volatile uint8_t *)mt6737t_rc)[12 + n] = (uint8_t)c;
++		mt6737t_rc[2] = n + 1;
++	}
++}
++static struct pe_serial_functions mt6737t_ramoops_serial_functions =
++{
++	.uart_init = mt6737t_rc_init,
++	.uart_set_baud_rate = NULL,
++	.tr0 = mt6737t_rc_tr0,
++	.td0 = mt6737t_rc_td0,
++	.rr0 = mt6737t_rc_rr0,
++	.rd0 = mt6737t_rc_rd0
++};
++#endif /* MT6737T */
+ /*****************************************************************************/
+ int
+ serial_init(void)
+@@ -844,6 +881,14 @@
+ 	}
+ #endif /* PI3_UART */
+ 
++#ifdef MT6737T
++	mt6737t_rc = (volatile uint32_t *)ml_io_map((vm_offset_t)MT6737T_RAMOOPS_PA, MT6737T_RAMOOPS_SIZE);
++	gPESF = &mt6737t_ramoops_serial_functions;
++	gPESF->uart_init();
++	uart_initted = 1;
++	return 1;
++#endif /* MT6737T */
++
+ 	soc_base = pe_arm_get_soc_base_phys();
+ 
+ 	if (soc_base == 0) {
+--- a/pexpert/pexpert/arm64/board_config.h
++++ b/pexpert/pexpert/arm64/board_config.h
+@@ -174,4 +174,13 @@
+ #define CPU_COUNT 4
+ #endif  /* ARM64_BOARD_CONFIG_BCM2837 */
+ 
++#ifdef ARM64_BOARD_CONFIG_MT6737T
++#define MT6737T
++#define ARM_ARCH_TIMER
++#include <pexpert/arm64/MT6737T.h>
++#define __ARM_L2CACHE_SIZE_LOG__ 19
++#define ARM_BOARD_CLASS_MT6737T
++#define CPU_COUNT 4
++#endif  /* ARM64_BOARD_CONFIG_MT6737T */
++
+ #endif /* ! _PEXPERT_ARM_BOARD_CONFIG_H */
+--- a/pexpert/pexpert/arm64/Makefile
++++ b/pexpert/pexpert/arm64/Makefile
+@@ -21,7 +21,8 @@
+ 	typhoon.h \
+ 	twister.h \
+ 	hurricane.h \
+-	BCM2837.h
++	BCM2837.h \
++	MT6737T.h
+ 
+ 
+ INSTALL_MD_LIST	= ${DATAFILES}
+--- a/pexpert/pexpert/arm64/MT6737T.h
++++ b/pexpert/pexpert/arm64/MT6737T.h
+@@ -0,0 +1,31 @@
++/*
++ * MediaTek MT6737T (4x Cortex-A53, GICv2, Samsung SM-G532G). Port berdasarkan pola BCM2837.
++ * Alamat dari device tree Linux hidup HP (lihat ios-rnd-for-j2-prime/phase4/M4-DESIGN.md).
++ */
++#ifndef _PEXPERT_ARM_MT6737T_H
++#define _PEXPERT_ARM_MT6737T_H
++
++#ifdef MT6737T
++#include "arm64_common.h"
++#endif
++
++#define NO_MONITOR 1
++#define NO_ECORE 1
++#define CORE_NCTRS 6
++
++#ifndef ASSEMBLER
++
++/* Konsol log: zona console ramoops (persistent_ram: sig 'DBGC', start, size, data), dibaca dari TWRP lewat /proc/last_kmsg */
++#define MT6737T_RAMOOPS_PA              0x43fce000
++#define MT6737T_RAMOOPS_SIZE            0x10000
++/* GICv2 (distributor di +0x1000, CPU interface di +0x2000 dari gPicBase = basis 0x10220000 yang dipetakan dari ADT) */
++#define MT6737T_GICD_OFF                0x1000
++#define MT6737T_GICC_OFF                0x2000
++#define MT6737T_PPI_VTIMER              27
++#define MT6737T_PPI_PTIMER              30
++/* Log panic: 16 KiB di dalam area ramoops (di luar zona console) */
++#define PLATFORM_PANIC_LOG_PADDR        0x43f20000
++#define PLATFORM_PANIC_LOG_SIZE         16384
++#endif /* ! ASSEMBLER */
++
++#endif /* ! _PEXPERT_ARM_MT6737T_H */
