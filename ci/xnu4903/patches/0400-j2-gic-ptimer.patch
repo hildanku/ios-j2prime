@@ -1,0 +1,14 @@
+--- a2/pexpert/arm/pe_identify_machine.c	2026-12-25 20:49:02.930426000 +0700
++++ b2/pexpert/arm/pe_identify_machine.c	2026-12-25 20:49:03.453437077 +0700
+@@ -613,8 +613,10 @@
+ 	if (boot_cpu) {
+ 		MT6737T_GICD32(0x000) = 0;                 /* GICD_CTLR: matikan selagi konfigurasi */
+ 	}
++	/* xnu arm64 memakai timer FISIK (CNTP_*, PPI 30) untuk decrementer; timer virtual (27) ikut diaktifkan. */
+ 	MT6737T_GICD8(0x400 + MT6737T_PPI_VTIMER) = 0xa0;    /* GICD_IPRIORITYR (per-CPU untuk PPI) */
+-	MT6737T_GICD32(0x100) = (1u << MT6737T_PPI_VTIMER);  /* GICD_ISENABLER0 */
++	MT6737T_GICD8(0x400 + MT6737T_PPI_PTIMER) = 0xa0;
++	MT6737T_GICD32(0x100) = (1u << MT6737T_PPI_VTIMER) | (1u << MT6737T_PPI_PTIMER);  /* GICD_ISENABLER0 */
+ 	MT6737T_GICC32(0x004) = 0xf0;                         /* GICC_PMR */
+ 	MT6737T_GICC32(0x008) = 0;                            /* GICC_BPR */
+ 	MT6737T_GICC32(0x000) = 1;                            /* GICC_CTLR: aktifkan CPU interface */
