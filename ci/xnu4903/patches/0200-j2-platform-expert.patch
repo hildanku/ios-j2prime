@@ -1,7 +1,7 @@
 diff --color -ruN a/iokit/Kernel/IOPlatformExpert.cpp b/iokit/Kernel/IOPlatformExpert.cpp
 --- a/iokit/Kernel/IOPlatformExpert.cpp	2026-12-25 19:10:49.377618751 +0700
-+++ b/iokit/Kernel/IOPlatformExpert.cpp	2026-12-25 19:10:49.489621014 +0700
-@@ -1900,6 +1900,51 @@
++++ b/iokit/Kernel/IOPlatformExpert.cpp	2026-12-25 19:32:10.091489472 +0700
+@@ -1900,6 +1900,53 @@
  /* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
  
  /*********************************************************************
@@ -31,6 +31,8 @@ diff --color -ruN a/iokit/Kernel/IOPlatformExpert.cpp b/iokit/Kernel/IOPlatformE
 +		kprintf("J2PlatformExpert: super::start gagal\n");
 +		return false;
 +	}
++	/* IOKitInitializeTime() menunggu resource IORTC (maks 30 dtk); RTC sungguhan belum ada, waktu = epoch 0. */
++	publishResource("IORTC", this);
 +	kprintf("J2PlatformExpert: start OK\n");
 +	return true;
 +}
