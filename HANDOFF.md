@@ -129,16 +129,17 @@ Baca juga: `LOG.md` (kronologi lengkap), `PLAN.md`, `phase2/FINDINGS.md`,
   dari layar (bug counter di atas).
 
 ## 9. KONDISI HP (diperbarui 2026-12-25 15:45)
-- HP di TWRP, adb jalan. `boot` = image uji `boot_m3d_main.img` (md5 4c254db4...; pass B menyerahkan ke
+- HP di TWRP, adb jalan. `boot` = image uji `boot_m3e_main.img` (md5 afc06fa9...; pass B menyerahkan ke
   TWRP, jadi tetap bisa dipakai/direstart lewat `adb reboot`). Android TIDAK boot selama `boot` berisi ini.
-- `cache` (p27) = pack uji J2PK mentah (ext4 tertimpa; backup di `backups/cache/`).
+- `cache` (p27) = pack J2PK mentah berisi stub EL1 (`pack_stub.bin`) (ext4 tertimpa; backup di `backups/cache/`).
 - Pemulihan "charger mode": Power dulu sampai logo Samsung, baru colok USB. Pemulihan keras: Download mode
   + `heimdall flash --boot bahan/twrp/extracted/recovery.img --no-reboot` (terbukti jalan).
 
 ## 10. Langkah berikutnya
 1. M3 selesai: eMMC PIO CMD17 terbukti (hash cocok dgn backup, 4 MiB ke RAM ~1 dtk). CMD18 gagal (controller
    MTK tersangkut sibuk; prioritas rendah). Counter GPT4 (0x10004040+8) berjalan; CNTPCT beku.
-2. Uji turun EL2->EL1 + lompat ke stub A64 dari payload pack (tanpa XNU), lalu M4 (ADT MT6737T dgn
+2. (SELESAI, terbukti: turun EL2->EL1, lompat ke kode dari cache, vektor EL1 jalan; CNTPCT tetap beku di EL1.)
+   Berikutnya M4 (ADT MT6737T dgn
    `tools/mkadt.py` repo induk; sumber alamat `phase2/from-twrp/device-tree/`, `phase2/FINDINGS.md`).
 3. M5: patch xnu-4903 untuk Cortex-A53, PSCI, GIC 0x10220000, timer (CPUXGPT/GPT4), konsol layar/ramoops.
 4. Opsional: salin backup ke disk lain; user menghapus `../phase4` salah di repo induk; push bila diminta.

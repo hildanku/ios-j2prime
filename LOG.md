@@ -362,3 +362,16 @@ Format: tanggal - fase - perintah/aksi - hasil. Tandai **[observasi]** atau
   header. "M3d OK". Waktu muat GPT4 = 13.108.027 tick; **[dugaan]** 13 MHz -> ~1,0 dtk per 4 MiB (~4 MB/s).
 - Berikutnya: loader tahap-2 sungguhan = muat payload (kernel XNU + ADT + ramdisk) ke alamat final, turun EL2->EL1,
   lompat. Itu bergantung pada M4 (ADT) dan M5 (patch XNU); sementara bisa menguji turun EL2->EL1 + lompat ke stub A64.
+
+## 2026-12-25 (M3 langkah 4: turun EL2->EL1 + lompat ke kode dari cache TERBUKTI)
+- `pack_stub.bin` (18944 B, md5 2111c8fe...) di-dd ke awal p27; `boot_m3e_main.img` (md5 afc06fa9...) ke p14;
+  baca-balik cocok; HP kembali ke TWRP sendiri (~40 dtk).
+- **[observasi]** Loader di EL2 (CurrentEL=2): HCR_EL2=0x2, SCTLR_EL2=0x30c50830, CPTR_EL2=0x33ff,
+  CNTHCTL_EL2=3, ID_AA64PFR0_EL1=0x2222 (EL0-3 semua AArch64+AArch32). Entri `stub` (0x38a8 B) dimuat ke
+  0x60000000, FNV cocok (4bad48c9). `ic iallu; eret` ke EL1h.
+- **[observasi]** Stub di EL1 jalan: CurrentEL=1, SCTLR_EL1=0x30d00800 (MMU/cache mati), MIDR=0x410fd033
+  (Cortex-A53 r0p3), MPIDR=0x80000000, CNTFRQ=0xc65d40 (13 MHz), CPACR_EL1=0x300000, instruksi FP jalan (0x1234),
+  `svc #0` ditangkap vektor EL1 (idx 4, ESR=0x56000000, ELR = instruksi sesudah svc) dan kembali dengan benar.
+  "M3e STUB OK". **CNTPCT tetap BEKU di EL1** (jadi bukan soal trap EL2; counter memang tidak jalan; GPT4 berjalan).
+- M3 (loader tahap-2 dasar) selesai. Berikutnya: M4 (ADT MT6737T, offline) dan M5 (patch xnu-4903; timer XNU
+  butuh sumber waktu: CPUXGPT/arch counter harus dinyalakan, atau pakai GPT4).
