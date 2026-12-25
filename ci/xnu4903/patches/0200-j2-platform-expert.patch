@@ -1,0 +1,71 @@
+diff --color -ruN a/iokit/Kernel/IOPlatformExpert.cpp b/iokit/Kernel/IOPlatformExpert.cpp
+--- a/iokit/Kernel/IOPlatformExpert.cpp	2026-12-25 19:10:49.377618751 +0700
++++ b/iokit/Kernel/IOPlatformExpert.cpp	2026-12-25 19:10:49.489621014 +0700
+@@ -1900,6 +1900,51 @@
+ /* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
+ 
+ /*********************************************************************
++* J2PlatformExpert class (ios-j2prime, MT6737T)
++*
++* Platform expert minimal pengganti AppleARMPE (kext tertutup): menerbitkan
++* nub IOPlatformDevice dari ADT. Dicocokkan lewat personality di
++* KernelConfigTables.cpp (IONameMatch N51AP, skor di atas IOPanicPlatform).
++*********************************************************************/
++
++class J2PlatformExpert : public IODTPlatformExpert {
++	OSDeclareDefaultStructors(J2PlatformExpert);
++
++public:
++	bool start(IOService * provider) APPLE_KEXT_OVERRIDE;
++	const char * deleteList(void) APPLE_KEXT_OVERRIDE;
++	const char * excludeList(void) APPLE_KEXT_OVERRIDE;
++};
++
++OSDefineMetaClassAndStructors(J2PlatformExpert, IODTPlatformExpert);
++
++bool
++J2PlatformExpert::start(IOService * provider)
++{
++	kprintf("J2PlatformExpert::start provider=%s\n", provider ? provider->getName() : "(null)");
++	if (!super::start(provider)) {
++		kprintf("J2PlatformExpert: super::start gagal\n");
++		return false;
++	}
++	kprintf("J2PlatformExpert: start OK\n");
++	return true;
++}
++
++const char *
++J2PlatformExpert::deleteList(void)
++{
++	return "('packages')";
++}
++
++const char *
++J2PlatformExpert::excludeList(void)
++{
++	return "('chosen', 'memory', 'options', 'cpus')";
++}
++
++/* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
++
++/*********************************************************************
+ * IOPanicPlatform class
+ *
+ * If no legitimate IOPlatformDevice matches, this one does and panics
+diff --color -ruN a/iokit/KernelConfigTables.cpp b/iokit/KernelConfigTables.cpp
+--- a/iokit/KernelConfigTables.cpp	2026-12-25 19:10:49.378618772 +0700
++++ b/iokit/KernelConfigTables.cpp	2026-12-25 19:10:49.490621034 +0700
+@@ -35,6 +35,12 @@
+ const char * gIOKernelConfigTables =
+     "("
+     "   {"
++    "     'IOClass'         = J2PlatformExpert;"
++    "     'IOProviderClass' = IOPlatformExpertDevice;"
++    "     'IONameMatch'     = N51AP;"
++    "     'IOProbeScore'    = 1000:32;"
++    "   },"
++    "   {"
+     "     'IOClass'         = IOPanicPlatform;"
+     "     'IOProviderClass' = IOPlatformExpertDevice;"
+     "     'IOProbeScore'    = 0:32;"
