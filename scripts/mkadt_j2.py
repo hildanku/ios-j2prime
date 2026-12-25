@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""ADT (Apple Device Tree) minimal untuk xnu-4903 di SM-G532G (MT6737T). M4.
+Pakai: python3 -I scripts/mkadt_j2.py OUT.adt [--dump] [--product N51AP.adt]
+Memakai tools/adt.py repo induk (serialize/parse/dump). Setiap alamat dari device tree Linux hidup
+(phase2/from-twrp/device-tree) dan phase2/FINDINGS.md. Label: [OBS] terukur, [GUESS] belum terbukti.
+Yang dibaca XNU 4903 (pexpert/arm/pe_identify_machine.c, osfmk/arm64/machine_routines.c): /cpus/* (state,
+reg, cpu-id, *-frequency), /arm-io (device_type, ranges[1] = basis SoC fisik), /arm-io/<node interrupt-
+controller="master"> (reg), <device_type="timer"> (reg), /chosen, /defaults, device-tree (target-type, model).
+Lihat phase4/M4-DESIGN.md."""
+import os, struct, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../tools'))
+import adt  # noqa: E402
+
+u32 = lambda *v: struct.pack('<%dI' % len(v), *v)
+u64 = lambda *v: struct.pack('<%dQ' % len(v), *v)
+cstr = lambda s: s.encode() + b'\0'
+
+# RAM untuk XNU: satu blok kontigu bebas reserved. [OBS] /proc/iomem: 43030000-77ffffff bebas, ramoops di
+# 43f10000 (0xe0000), ATF 43000000-4302ffff. Mulai di 0x44000000 (di atas ramoops dan loader di 0x40004000).
+PHYS_BASE, MEM_SIZE = 0x44000000, 0x34000000        # sampai 0x77ffffff = 832 MiB
+SOC_BASE = 0x10000000                                # [OBS] periferal MT6735 mulai 0x10000000
+GIC_BASE = 0x10220000                                # [OBS] interrupt-controller@10220000 (GICv2: GICD +0x1000, GICC +0x2000)
+CPUXGPT = 0x10200000                                 # [OBS] cpuxgpt@10200000 (timer arch yang butuh dinyalakan)
+APXGPT = 0x10004000                                  # [OBS] apxgpt@10004000 (GPT4 berjalan)
+UART0 = 0x11002000                                   # [OBS] apuart0
+MSDC0 = 0x11230000                                   # [OBS] eMMC
+FB, FB_W, FB_H, FB_STRIDE = 0x7fafe000, 540, 960, 2160   # [OBS] M2: OVL0 layer 3
+TIMEBASE = 13000000                                  # [OBS] CNTFRQ = 0xc65d40
+CPU_HZ = 1300000000                                  # [OBS] DT Linux clock-frequency 1.3 GHz
+
+
+def node(name, props=(), children=()):
+    n = adt.Node()
+    n.props = [('name', 0, cstr(name))] + [(k, 0, v) for k, v in props]
+    n.children = list(children)
+    return n
+
+
+def product_node(path):
+    if not path or not os.path.exists(path):
+        print('peringatan: tidak ada /product (N51AP DeviceTree belum ada)', file=sys.stderr)
+        return []
+    root, _ = adt.parse(open(path, 'rb').read())
+    for c in root.children:
+        if dict((k, v) for k, f, v in c.props).get('name') == b'product\0':
+            props = [(k, v) for k, f, v in c.props if not f and k not in ('name', 'AAPL,phandle')]
+            return [node('product', props)]
+    raise SystemExit(f'{path}: tidak ada node product')
+
+
+def build(product=None, seed=None):
+    seed = seed if seed is not None else os.urandom(64)
+    ph = iter(range(1, 1000))
+    P = lambda: ('AAPL,phandle', u32(next(ph)))
+    chosen = node('chosen', [
+        P(),
+        ('dram-base', u64(PHYS_BASE)), ('dram-size', u64(MEM_SIZE)),
+        ('random-seed', seed),
+        ('debug-enabled', u32(1)),
+        ('firmware-version', cstr('j2prime-loader')),
+        ('unique-chip-id', u64(0x4a32505249010001)),     # sintetis ('J2PRI' + 1), bukan ECID HP
+        ('chip-id', u32(0x8960)),                        # [GUESS] A7 (S5L8960X) yang diharapkan userland iPhone 5s
+        ('display-scale', u32(2)),                       # [GUESS] iPhone 5s = 2x (HP kita 540x960 = 270x480 pt)
+    ], [node('memory-map', [P()])])
+    cpus = node('cpus', [P(), ('#address-cells', u32(1)), ('#size-cells', u32(0))], [
+        node(f'cpu{c}', [
+            P(), ('device_type', cstr('cpu')),
+            ('compatible', cstr('arm,cortex-a53') + cstr('ARM,v8')),
+            ('reg', u32(c)),                              # [OBS] reg DT Linux 0..3 = MPIDR Aff0 (MPIDR boot = 0x80000000)
+            ('cpu-id', u32(c)),
+            ('state', cstr('running' if c == 0 else 'stopped')),
+            ('timebase-frequency', u32(TIMEBASE)),
+            ('clock-frequency', u32(CPU_HZ)),
+            ('bus-frequency', u32(CPU_HZ // 4)),         # [GUESS]
+            ('memory-frequency', u32(CPU_HZ // 2)),      # [GUESS]
+            ('peripheral-frequency', u32(TIMEBASE)),
+            ('fixed-frequency', u32(TIMEBASE)),
+        ]) for c in range(4)])
+    arm_io = node('arm-io', [
+        P(), ('device_type', cstr('mt6737t-io')),
+        ('compatible', cstr('mt6737t-io') + cstr('arm-io')),
+        ('#address-cells', u32(2)), ('#size-cells', u32(2)),
+        ('ranges', u64(0, SOC_BASE, 0x10000000)),          # [anak, induk, ukuran]; XNU memakai ranges[1] = SOC_BASE
+    ], [
+        node('gic', [P(), ('compatible', cstr('mediatek,mt6735-gic') + cstr('arm,cortex-a15-gic')),
+                     ('interrupt-controller', cstr('master')),     # DTFindEntry("interrupt-controller","master")
+                     ('reg', u64(GIC_BASE - SOC_BASE, 0x4000))]),    # GICD 0x1000 + GICC 0x2000; dipetakan sekaligus
+        node('timer', [P(), ('device_type', cstr('timer')), ('compatible', cstr('mediatek,mt6735-apxgpt')),
+                       ('reg', u64(APXGPT - SOC_BASE, 0x1000)),
+                       ('cpuxgpt', u64(CPUXGPT - SOC_BASE, 0x1000))]),
+        node('uart0', [P(), ('compatible', cstr('mediatek,mt6735-uart')), ('reg', u64(UART0 - SOC_BASE, 0x1000)),
+                       ('baud', u32(115200))]),
+        node('msdc0', [P(), ('compatible', cstr('mediatek,mt6735-mmc')), ('reg', u64(MSDC0 - SOC_BASE, 0x1000))]),
+        node('wdt', [P(), ('no-pmu', u32(1)), ('reg', u64(0x10212000 - SOC_BASE, 0x1000))]),
+    ])
+    fbcon = node('j2-fbcon', [P(), ('reg', u64(FB, FB_STRIDE * FB_H)), ('width', u32(FB_W)), ('height', u32(FB_H)),
+                              ('stride', u32(FB_STRIDE))])
+    defaults = node('defaults', [P(), ('no-effaceable-storage', u32(1))])
+    return node('device-tree', [
+        P(),
+        ('compatible', cstr('N51AP') + cstr('iPhone6,1') + cstr('samsung,grandpplte') + cstr('mediatek,mt6737t') + cstr('AppleARM')),
+        ('model', cstr('iPhone6,1')), ('target-type', cstr('N51')), ('target-sub-type', cstr('N51AP')),
+        ('manufacturer', cstr('Apple Inc.')),
+        ('#address-cells', u32(2)), ('#size-cells', u32(2)),
+    ], [chosen, defaults, cpus, arm_io, fbcon] + product_node(product))
+
+
+if __name__ == '__main__':
+    prod = sys.argv[sys.argv.index('--product') + 1] if '--product' in sys.argv else None
+    root = build(product=prod, seed=bytes(64) if '--det' in sys.argv else None)
+    blob = adt.serialize(root)
+    open(sys.argv[1], 'wb').write(blob)
+    if '--dump' in sys.argv:
+        adt.dump(adt.parse(blob)[0])
+    print(f'{sys.argv[1]}: {len(blob)} byte', file=sys.stderr)
