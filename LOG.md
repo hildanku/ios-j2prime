@@ -429,3 +429,21 @@ Format: tanggal - fase - perintah/aksi - hasil. Tandai **[observasi]** atau
   **[dugaan]** gagal sebelum konsol ramoops hidup (boot paling awal, MMU-off/transisi MMU).
 - Berikutnya: observasi awal boot. Opsi: (a) QEMU virt cortex-a53 (butuh `qemu-system-arm` + `gdb-multiarch`, belum terpasang;
   alamat RAM sama dengan HP: 0x40000000) memakai pack/ADT yang sama; (b) breadcrumb di start.s (MMU-off) ke ramoops/layar.
+
+## 2026-12-25 (sesi 3: QEMU harness; penyebab "diam" ditemukan = instruksi LSE)
+- User memasang `qemu-system-arm` (QEMU 6.2) dan `gdb-multiarch`. Ditulis `scripts/qemu-j2.py` (QEMU `virt`, RAM 0x40000000 1 GiB,
+  segmen Mach-O + ADT + boot_args di PA yang sama dengan loader M3h, stub EL1: cpacr/sctlr/sp=0x45000000/x0=boot_args/br entry;
+  keluaran: `qemu.log` (-d int), `regs.txt`, `console.txt` dari zona ramoops 0x43fce000, `fb.png`; `--gdb` = `-s -S`, `--cpu max`)
+  dan `scripts/kdis.py` (simbolkan + disassemble alamat VA Mach-O dengan aarch64-linux-gnu-objdump). gdb-multiarch terbukti:
+  tbreak di entry PA 0x44098098 -> x0=0x44838000 (boot_args), sp=0x45000000.
+- **[observasi]** `-cpu cortex-a53`: kernel MT6737T berjalan melewati MMU (VA 0xfffffff007...), vektor terpasang, lalu
+  **Undefined Instruction** (ESR 0x0) di `_lck_mtx_init_ext+0xa4` = `ldadd w9,w8,[x8]`; juga `casal` di `_handle_debugger_trap`,
+  `ldclrl` dst. Itu **LSE atomics (ARMv8.1)** yang TIDAK ada di Cortex-A53: clang macOS (Xcode 16) default arm64 = apple-m1.
+  Kemudian cascade: panic path memakai LSE juga -> exception berantai, konsol tak sempat menulis. **Penjelasan "tidak ada keluaran" di HP.**
+  Bukti kompilator: `clang -target arm64-apple-macos12 -O2` -> `ldaddal`; dengan `-mcpu=cortex-a53` -> `ldaxr/stlxr`.
+- **Perbaikan**: `MACHINE_FLAGS_ARM64_MT6737T = -DARM64_BOARD_CONFIG_MT6737T -mcpu=cortex-a53` (di `0100-mt6737t-board.patch`).
+- **[observasi]** `-cpu max` (punya LSE): kernel yang SAMA jalan jauh: konsol ramoops hidup, kernel_bootstrap, IOKit start, lalu
+  `panic: Unable to find driver for this platform: "N51AP"` (IOPanicPlatform; xnu publik tak punya AppleARMPE). Panic log lengkap
+  (versi kernel, boot-args, backtrace) tertulis. Di sini ADT, boot_args, MMU, konsol, timer di QEMU terbukti benar.
+- Berikutnya: CI build ulang MT6737T dengan -mcpu=cortex-a53 -> uji di QEMU `cortex-a53` (harus sampai panic yang sama) -> baru HP.
+  Setelah itu: platform expert minimal (subclass IODTPlatformExpert + personality di `iokit/KernelConfigTables.cpp`, skor > 0).
