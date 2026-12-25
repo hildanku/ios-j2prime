@@ -1,0 +1,27 @@
+diff --git a/osfmk/kern/startup.c b/osfmk/kern/startup.c
+index e8157d5..4b3d5ba 100644
+--- a/osfmk/kern/startup.c
++++ b/osfmk/kern/startup.c
+@@ -580,6 +580,11 @@ kernel_bootstrap_thread(void)
+ 
+ 	kdebug_init(new_nkdbufs, trace_typefilter, trace_wrap);
+ 
++#if defined(ARM64_BOARD_CONFIG_MT6737T)
++	/* Tanpa kext corecrypto tak ada yang memanggil register_and_init_prng(); harus sebelum PE_init_iokit (IOPMrootDomain::start memakai read_random). */
++	j2_prng_register();
++#endif
++
+ #ifdef  MACH_BSD
+ 	kernel_bootstrap_log("bsd_early_init");
+ 	bsd_early_init();
+@@ -679,10 +684,6 @@ kernel_bootstrap_thread(void)
+ 	 * Note: at this stage we can use the cryptographically secure PRNG
+ 	 * rather than early_random().
+ 	 */
+-#if defined(ARM64_BOARD_CONFIG_MT6737T)
+-	/* Tanpa kext corecrypto tak ada yang memanggil register_and_init_prng(): read_random() akan memakai mutex NULL. */
+-	j2_prng_register();
+-#endif
+ 	kprintf("kb: before read_random\n");
+ 	read_random(&vm_kernel_addrperm, sizeof(vm_kernel_addrperm));
+ 	kprintf("kb: read_random done\n");

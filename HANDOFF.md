@@ -89,6 +89,8 @@ Diperbarui 2026-12-25 (akhir sesi 3). Bahasa kerja dengan user: **Indonesia**. L
   `#define super IOService` (baris 1869) sehingga `super::start()` di `J2PlatformExpert` = `IOService::start` (kosong). Akibatnya juga tak ada setMapperRequired, gIOInterruptControllers, dsb.
   (IOMapper::setMapperRequired protected, hanya friend IOPlatformExpert: percobaan memanggilnya langsung gagal kompilasi di run 51827512833.)
 - Patch `0900-j2-real-super-start.patch`: panggil `IODTPlatformExpert::start(provider)` eksplisit. BELUM dibangun/diuji. Pelajaran: jangan pakai `super::` di kelas baru di dalam berkas xnu yang mendefinisikan makro `super`.
+- Hasil run 51833813974 (patch 0900) di QEMU [observasi]: `IOPlatformExpert::start` kini jalan, tetapi `IOPMrootDomain::start` -> `read_random` -> mutex PRNG NULL (panic): PRNG harus terdaftar SEBELUM `PE_init_iokit`.
+  Patch `1000-j2-prng-early.patch` memindahkan `j2_prng_register()` ke sebelum `bsd_early_init`. BELUM dibangun/diuji.
 - Catatan alat: alamat keras (hbreak) di skrip gdb HARUS dari kernel yang sedang diuji; kernel berbeda = alamat berbeda (sempat membuang waktu).
   Setelah `read_random` kemungkinan ada masalah berikutnya (vm_set_restrictions, bsd_init, ...): ulangi siklus gdb/QEMU.
 - Teknik debug yang berhasil: gdb `hbreak` di `assert_wait` (0x...ea790) mencetak event + rantai fp; `monitor pmemsave 0x43fce000 65536 "file"` dari gdb menyimpan konsol ramoops
