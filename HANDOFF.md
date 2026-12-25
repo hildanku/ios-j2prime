@@ -3,8 +3,8 @@
 Diperbarui 2026-12-25 (akhir sesi 3). Bahasa kerja dengan user: **Indonesia**. Label: **[observasi]** = terukur/terbukti,
 **[dugaan]** = belum terbukti. Baca juga `LOG.md` (kronologi lengkap), `PLAN.md`, `phase4/PLAN.md`, `phase4/M4-DESIGN.md`,
 `phase4/M5-PLAN.md`, `phase2/FINDINGS.md`. Repo: `/home/svega/Documents/projects/code/ios-project-j2/ios-rnd-for-j2-prime`
-(repo git sendiri, bersarang di repo induk `ios-project-j2`; remote `git@github.com:svega-labs/ios-j2prime.git`, PRIVATE,
-sudah di-push sampai commit terbaru; branch `main`).
+(repo git sendiri, bersarang di repo induk `ios-project-j2`; remote `j2` = `git@github.com:hildanku/ios-j2prime.git` (PRIVATE, akun GitHub Pro via Education, dipakai untuk CI sejak 2026-12-25);
+`origin` = lama `svega-labs/ios-j2prime` (kuota Actions habis). Push ke repo baru: `git push -u j2 main`. Branch `main`).
 
 ## 1. Tujuan dan keputusan
 - Menjalankan iOS di SM-G532G: kernel **xnu-4903.270.47** (publik) yang kita port + userland iPhone 5s (iPhone6,1/N51AP)
@@ -82,8 +82,8 @@ sudah di-push sampai commit terbaru; branch `main`).
   Log HP terakhir berhenti di `J2PlatformExpert: start OK` (printf belum masuk ramoops pada kernel itu; patch 0300 memperbaikinya).
 
 ## 7. LANGKAH BERIKUTNYA (urut)
-1. Setelah kuota CI pulih: `gh workflow run xnu4903.yml --repo svega-labs/ios-j2prime -f machine_config=MT6737T -f kernel_config=RELEASE`
-   (membawa patch 0100-0600). Unduh artefak kecil: `gh run download ID --repo svega-labs/ios-j2prime -n kernel-MT6737T -D DIR`
+1. Setelah kuota CI pulih: `gh workflow run xnu4903.yml --repo hildanku/ios-j2prime -f machine_config=MT6737T -f kernel_config=RELEASE`
+   (membawa patch 0100-0600). Unduh artefak kecil: `gh run download ID --repo hildanku/ios-j2prime -n kernel-MT6737T -D DIR`
    (gh sering putus pada artefak besar 86 MB; `xnu4903-MT6737T` besar berisi log).
 2. Uji QEMU: `python3 -I scripts/qemu-j2.py KERNEL --secs 60 --out /tmp/x` (ADT GIC virt otomatis; `--hp-adt` untuk ADT HP). Lihat penanda `kb:`
    untuk langkah yang macet, perbaiki. Analisis: `scripts/kdis.py KERNEL ADDR`, gdb lewat `--gdb` atau `--extra=-s`.
@@ -93,10 +93,10 @@ sudah di-push sampai commit terbaru; branch `main`).
    resource IORTC sudah dipublikasikan tetapi log menunjukkan peringatan "IOResources: not registry member" (periksa).
 5. Ide percepatan CI: cache build (ccache), artefak kecil (sudah ada). QEMU tak bisa uji GIC/MSDC asli HP.
 
-## 8. Build/CI (GitHub Actions, repo svega-labs/ios-j2prime)
+## 8. Build/CI (GitHub Actions, repo hildanku/ios-j2prime)
 - Workflow `.github/workflows/xnu4903.yml` (`workflow_dispatch`: `machine_config` BCM2837|MT6737T, `kernel_config` RELEASE),
-  `ci/xnu4903/build.sh`. **Runner `macos-15`** (Xcode 16, SDK 15; `macos-14` ditolak, `macos-13` antre >9 mnt). ~7-10 menit.
-  Jalankan: `gh workflow run xnu4903.yml --repo svega-labs/ios-j2prime -f machine_config=MT6737T -f kernel_config=RELEASE`,
+  `ci/xnu4903/build.sh`. **Runner `macos-15`** (Xcode 16, SDK 15; `macos-14` ditolak, `macos-13` antre >9 mnt). ~7-10 menit. **Kuota (repo private, Pro = 3000 mnt/bln): macOS dihitung 10x -> ~70-100 mnt kuota per build, sekitar 30-40 build/bln [dugaan dari lama build; belum diukur di akun baru].**
+  Jalankan: `gh workflow run xnu4903.yml --repo hildanku/ios-j2prime -f machine_config=MT6737T -f kernel_config=RELEASE`,
   tunggu `gh run watch ID --repo ... --interval 30` di background, lalu `gh run download ID -D /tmp/dir` (artifact ~80 MB, unduh di
   background; isi: `kernel.release.<mesin>.unstripped`, build.log, buildtree.tgz).
 - Jebakan lingkungan yang sudah diperbaiki di `ci/xnu4903/`: `ARCH_STRING_FOR_CURRENT_MACHINE_CONFIG=arm64` (alat internal Apple),
