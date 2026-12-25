@@ -280,3 +280,8 @@ Format: tanggal - fase - perintah/aksi - hasil. Tandai **[observasi]** atau
   RDMA0: GLOBAL=0x101, SIZE0=0x21c, SIZE1=0x3c0, MEM_CON/PITCH/START=0 (direct link).
   Kontradiksi dengan foto (teks tegak => pitch efektif 540): kemungkinan layer 3
   (aktif) yang terlihat; dump v2 membaca layer 0-3.
+- **[observasi]** Dump 4 layer OVL0: layer 3 (di atas) ADDR=0x7fafe000 PITCH=2160 B
+  (540 px), layer 0 ADDR=0x7f900000 PITCH=2176 B; layer 1,2 mati. Menjelaskan
+  geseran ~60 px di foto (buffer saya 3840 px sebelum buffer layer 3). Konsol
+  diperbaiki: FB0=0x7fafe000, NBUF=1 (`phase4/m2/console.h`). Detail di
+  `phase4/M2-RESULT.md`. M2 dianggap selesai; lanjut M3 (eMMC) sesuai permintaan user.
