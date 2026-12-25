@@ -305,3 +305,7 @@ Format: tanggal - fase - perintah/aksi - hasil. Tandai **[observasi]** atau
   (28 dtk, tanpa kick, tanpa loop counter); counter hanya dicatat sebagai diagnostik.
   Image baru `boot_m3_main.img` sha256 lihat bawah; butuh Download mode (Vol Up) untuk
   memulihkan karena image lama di `boot` tidak pernah reset sendiri.
+
+## 2026-12-25 (handoff)
+- Dibuat `HANDOFF.md` untuk sesi baru (konteks penuh, kondisi HP: charger mode / tidak masuk
+  TWRP setelah flash M3 perbaikan, rencana pemulihan, pelajaran, alamat kunci).
