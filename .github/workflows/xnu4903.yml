@@ -1,0 +1,42 @@
+name: xnu4903
+
+on:
+  workflow_dispatch:
+    inputs:
+      machine_config:
+        description: MACHINE_CONFIG (BCM2837 = baseline Cortex-A53; MT6737T = port kita)
+        default: BCM2837
+      kernel_config:
+        description: RELEASE / DEVELOPMENT / DEBUG
+        default: DEVELOPMENT
+
+jobs:
+  build:
+    runs-on: macos-14
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deps
+        run: |
+          brew install jq
+          XC=$(ls -d /Applications/Xcode_*.app | sort -V | head -1)
+          echo "DEVELOPER_DIR=$XC/Contents/Developer" >> "$GITHUB_ENV"
+          sudo xcode-select -s "$XC"
+      - name: Build xnu-4903
+        env:
+          MACHINE_CONFIG: ${{ inputs.machine_config }}
+          KERNEL_CONFIG: ${{ inputs.kernel_config }}
+        run: bash ci/xnu4903/build.sh 2>&1 | tee build-summary.txt
+      - name: Collect
+        if: always()
+        run: |
+          mkdir -p out
+          cp work/*.log build-summary.txt out/ 2>/dev/null || true
+          find work/build -name 'kernel*' -type f -size +1M -exec cp {} out/ \; 2>/dev/null || true
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: xnu4903-${{ inputs.machine_config }}
+          path: out/
+          retention-days: 7

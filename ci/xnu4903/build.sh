@@ -1,0 +1,29 @@
+#!/bin/bash
+# Bangun xnu-4903.270.47 (macOS 10.14.6) di runner macOS. Percobaan awal: baseline BCM2837 (Cortex-A53) TANPA patch kita,
+# untuk membuktikan toolchain modern mengkompilasi source 2018. Dipanggil dari .github/workflows/xnu4903.yml.
+# Env: MACHINE_CONFIG (default BCM2837), KERNEL_CONFIG (DEVELOPMENT), PATCH_DIR (opsional: patch/skrip dalam ci/xnu4903/patches)
+set -uo pipefail
+: "${MACHINE_CONFIG:=BCM2837}" "${KERNEL_CONFIG:=DEVELOPMENT}"
+ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+W=${W:-$PWD/work}; mkdir -p "$W"; cd "$W"
+REL=https://raw.githubusercontent.com/apple-oss-distributions/distribution-macOS/macos-10146/release.json
+tag() { curl -fsSL "$REL" | jq -r --arg p "$1" '.projects[] | select(.project==$p) | .tag'; }
+XNU_TAG=$(tag xnu); echo "xnu tag: $XNU_TAG"
+[ -d xnu ] || git clone -q --depth 1 --branch "$XNU_TAG" https://github.com/apple-oss-distributions/xnu.git xnu
+SDK=$(xcrun --sdk macosx --show-sdk-path); echo "SDK=$SDK"; xcodebuild -version; sw_vers
+for t in mig migcom ctfconvert ctfmerge ctfdump; do printf '%s -> ' "$t"; xcrun --sdk macosx -find "$t" 2>&1 | head -1; done
+# patch kita (bila ada): skrip *.sh dijalankan dalam xnu/, *.patch dengan git apply, urut nama
+if [ -d "$ROOT/ci/xnu4903/patches" ]; then
+  for f in "$ROOT"/ci/xnu4903/patches/*; do
+    [ -e "$f" ] || continue
+    case "$f" in *.sh) echo "== skrip $f"; (cd xnu && bash "$f") ;; *.patch) echo "== patch $f"; (cd xnu && git apply --whitespace=nowarn "$f") ;; esac
+  done
+fi
+OBJROOT=$W/build/xnu.obj SYMROOT=$W/build/xnu.sym DSTROOT=$W/build/xnu.dst; mkdir -p "$OBJROOT" "$SYMROOT" "$DSTROOT"
+COMMON=(SDKROOT=macosx ARCH_CONFIGS=ARM64 KERNEL_CONFIGS="$KERNEL_CONFIG" MACHINE_CONFIGS="$MACHINE_CONFIG" \
+        OBJROOT="$OBJROOT" SYMROOT="$SYMROOT" DSTROOT="$DSTROOT" RC_DARWIN_KERNEL_VERSION=18.7.0)
+cd xnu
+echo "=== installhdrs"; make installhdrs "${COMMON[@]}" > "$W/installhdrs.log" 2>&1; echo "installhdrs rc=$?"; tail -n 15 "$W/installhdrs.log"
+echo "=== build"; make -k VERBOSE=YES "${COMMON[@]}" > "$W/build.log" 2>&1; echo "build rc=$?"
+grep -cE 'error:' "$W/build.log" | sed 's/^/errors: /'; grep -E 'error:' "$W/build.log" | sed -E 's/.*(\/[^ ]*): error/\1: error/' | sort | uniq -c | sort -rn | head -40
+find "$DSTROOT" "$SYMROOT" "$OBJROOT" -name 'kernel*' -type f -size +1M 2>/dev/null | head
