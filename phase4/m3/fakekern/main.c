@@ -32,9 +32,36 @@ static const u8 *child(const u8 *node, const char *name) {	// anak langsung deng
 	for (u32 i = 0; i < nc; i++) { u32 l; const u8 *nm = prop(p, "name", &l); if (nm && streq(nm, name)) return p; p = skip_node(p); }
 	return 0;
 }
+// --- Percobaan CPUXGPT: nyalakan counter arch timer lewat SMC ATF (MTK_SIP_KERNEL_MCUSYS_WRITE), seperti mt_cpuxgpt.c Linux ---
+static unsigned long smc(unsigned long fn, unsigned long a, unsigned long b, unsigned long c) {
+	register unsigned long x0 __asm__("x0") = fn, x1 __asm__("x1") = a, x2 __asm__("x2") = b, x3 __asm__("x3") = c;
+	__asm__ volatile("smc #0" : "+r"(x0) : "r"(x1), "r"(x2), "r"(x3) : "x4", "x5", "x6", "x7", "x8", "x9", "x10", "x11", "x12", "x13", "x14", "x15", "x16", "x17", "memory");
+	return x0;
+}
+#define XGPT_BASE 0x10200000ul
+static u32 xgpt_read(u32 idx) { smc(0x82000201, XGPT_BASE + 0x674, idx, 0); return *(volatile u32 *)(XGPT_BASE + 0x670); }
+static void xgpt_write(u32 idx, u32 v) { smc(0x82000201, XGPT_BASE + 0x674, idx, 0); smc(0x82000201, XGPT_BASE + 0x670, v, 0); }
+static unsigned long cnt_probe(const char *tag) {
+	unsigned long a = RD("cntpct_el0"); for (volatile u32 i = 0; i < 300000; i++) {} unsigned long b = RD("cntpct_el0");
+	log_s(tag); log_s(" CNTPCT a="); log_x((u32)a); log_s(" b="); log_x((u32)b); log_s(b != a ? " BERJALAN\n" : " BEKU\n");
+	return b != a;
+}
+static void xgpt_experiment(void)
+{
+	log_s("== CPUXGPT percobaan\n");
+	log_kv("CNTFRQ=", (u32)RD("cntfrq_el0")); log_kv("GPT4(ref)=", *(volatile u32 *)0x10004048);
+	cnt_probe("sebelum");
+	u32 ctl = xgpt_read(0), sta = xgpt_read(1);
+	log_kv("XGPT CTL awal=", ctl); log_kv("XGPT STA awal=", sta);
+	xgpt_write(0, (ctl & ~0x700u) | 0x100u | 0x1u);	/* CLK_DIV1 | EN_CPUXGPT */
+	log_kv("XGPT CTL sesudah=", xgpt_read(0));
+	cnt_probe("sesudah_enable");
+	unsigned long v = RD("cntvct_el0"); log_kv("CNTVCT=", (u32)v);
+}
 void fk_main(const boot_args *ba)
 {
 	u32 l;
+	xgpt_experiment();
 	log_s("FAKEKERN ran\n"); log_kv("CurrentEL=EL", (u32)(RD("CurrentEL") >> 2)); log_kv("x0 boot_args=", (u32)(unsigned long)ba);
 	chk((unsigned long)ba == BOOTARGS_PA, "x0 = PA boot_args yang diharapkan");
 	chk(ba->Revision == 2 && ba->Version == 2, "Revision/Version = 2");
