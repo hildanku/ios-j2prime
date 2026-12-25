@@ -4,6 +4,13 @@
 #include "bootargs.h"
 #define RD(reg) ({ unsigned long _v; __asm__ volatile("mrs %0, " reg : "=r"(_v)); _v; })
 static int row = 2, bad = 0;
+// MMU mati = memori device: akses u64 harus rata 8, nilai ADT hanya rata 4 -> baca dua u32.
+static u64 rd64(const u8 *p) { return (u64)*(const u32 *)p | ((u64)*(const u32 *)(p + 4) << 32); }
+void exc_c(unsigned long idx) {
+	unsigned long esr = RD("esr_el1"), elr = RD("elr_el1"), far = RD("far_el1");
+	log_s("EXC idx="); log_x((u32)idx); log_s(" esr="); log_x((u32)esr); log_s(" elr="); log_x((u32)elr); log_s(" far="); log_x((u32)far); log_c('\n');
+	for (;;) __asm__ volatile("wfi");
+}
 static void scr(const char *k, u32 v) { char b[9]; hex8(b, v); int x = str(8, 8 + row * 20, k, YEL, 1); str(x + 8, 8 + row * 20, b, WHITE, 1); row++; }
 static void chk(int ok, const char *m) { log_s(ok ? "OK    " : "GAGAL "); log_s(m); log_c('\n'); bad += !ok; }
 // ADT: node = {u32 nprops, u32 nchildren}; prop = {char name[32], u32 len(bit31 flag), value dipad 4}
@@ -44,12 +51,12 @@ void fk_main(const boot_args *ba)
 	const u8 *root = (const u8 *)adt_pa;
 	chk(skip_node(root) == root + ba->deviceTreeLength, "ADT: skip_node(root) habis tepat di deviceTreeLength");
 	const u8 *ch = child(root, "chosen"); chk(ch != 0, "ADT /chosen");
-	const u8 *db = ch ? prop(ch, "dram-base", &l) : 0; chk(db && l == 8 && *(const u64 *)db == ba->physBase, "ADT dram-base == physBase");
-	const u8 *ds = ch ? prop(ch, "dram-size", &l) : 0; chk(ds && l == 8 && *(const u64 *)ds == ba->memSize, "ADT dram-size == memSize");
+	const u8 *db = ch ? prop(ch, "dram-base", &l) : 0; chk(db && l == 8 && rd64(db) == ba->physBase, "ADT dram-base == physBase");
+	const u8 *ds = ch ? prop(ch, "dram-size", &l) : 0; chk(ds && l == 8 && rd64(ds) == ba->memSize, "ADT dram-size == memSize");
 	const u8 *cpus = child(root, "cpus"), *c0 = cpus ? child(cpus, "cpu0") : 0;
 	const u8 *st = c0 ? prop(c0, "state", &l) : 0; chk(st && streq(st, "running"), "ADT /cpus/cpu0 state=running");
 	const u8 *io = child(root, "arm-io"); const u8 *rg = io ? prop(io, "ranges", &l) : 0;
-	chk(rg && l >= 16 && *(const u64 *)(rg + 8) == 0x10000000ull, "ADT arm-io ranges[1] = 0x10000000");
+	chk(rg && l >= 16 && rd64(rg + 8) == 0x10000000ull, "ADT arm-io ranges[1] = 0x10000000");
 	const u8 *tt = prop(root, "target-type", &l); chk(tt && streq(tt, "N51"), "ADT target-type = N51");
 	rect(0, 0, W, H, BLACK); str(8, 4, "J2 PRIME FAKEKERN", WHITE, 1);
 	scr("EL    ", (u32)(RD("CurrentEL") >> 2)); scr("BOOTAR", (u32)(unsigned long)ba); scr("ADTPA ", (u32)adt_pa); scr("BAD   ", (u32)bad);
