@@ -85,7 +85,11 @@ Diperbarui 2026-12-25 (akhir sesi 3). Bahasa kerja dengan user: **Indonesia**. L
   hanya untuk bring-up). Patch lolos `git apply` urut 0200/0500/0600/0700/0800 pada pohon bersih; blok PRNG dikompilasi terpisah dengan clang host (-Wall -Wextra bersih).
 - **Hasil run CI 51825491668 (patch 0700+0800) di QEMU [observasi]**: lolos `read_random`, `vm_set_restrictions`, masuk `bsd_init` (kmeminit, kauth, procinit, bufferinit, IOKitInitializeTime, ubc_init, vfsinit, mbinit).
   Macet baru: `mbinit` -> `IOMapper::waitForSystemMapper` tidur selamanya (tak ada yang memanggil `IOMapper::setMapperRequired`). Kernel: `kernel-src/built/mt6737t_prng.unstripped`.
-- Patch `0900-j2-no-iommu.patch` (`IOMapper::setMapperRequired(false)` di `J2PlatformExpert::start`) ditambahkan; BELUM dibangun/diuji.
+- **Akar masalah mbinit [observasi gdb + disassembly]**: `IOMapper::gSystem` tetap 1 (kUnknown) karena `IOPlatformExpert::start` TIDAK PERNAH jalan: `IOPlatformExpert.cpp` punya
+  `#define super IOService` (baris 1869) sehingga `super::start()` di `J2PlatformExpert` = `IOService::start` (kosong). Akibatnya juga tak ada setMapperRequired, gIOInterruptControllers, dsb.
+  (IOMapper::setMapperRequired protected, hanya friend IOPlatformExpert: percobaan memanggilnya langsung gagal kompilasi di run 51827512833.)
+- Patch `0900-j2-real-super-start.patch`: panggil `IODTPlatformExpert::start(provider)` eksplisit. BELUM dibangun/diuji. Pelajaran: jangan pakai `super::` di kelas baru di dalam berkas xnu yang mendefinisikan makro `super`.
+- Catatan alat: alamat keras (hbreak) di skrip gdb HARUS dari kernel yang sedang diuji; kernel berbeda = alamat berbeda (sempat membuang waktu).
   Setelah `read_random` kemungkinan ada masalah berikutnya (vm_set_restrictions, bsd_init, ...): ulangi siklus gdb/QEMU.
 - Teknik debug yang berhasil: gdb `hbreak` di `assert_wait` (0x...ea790) mencetak event + rantai fp; `monitor pmemsave 0x43fce000 65536 "file"` dari gdb menyimpan konsol ramoops
   (tanda kutip wajib). Hati-hati: `pkill -f ...` mematikan shell sendiri; QEMU lama yang masih hidup menahan port 1234 (gdb tersambung ke QEMU basi).

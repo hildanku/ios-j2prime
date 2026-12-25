@@ -1,0 +1,14 @@
+diff --git a/iokit/Kernel/IOPlatformExpert.cpp b/iokit/Kernel/IOPlatformExpert.cpp
+index fa170df..6bde742 100644
+--- a/iokit/Kernel/IOPlatformExpert.cpp
++++ b/iokit/Kernel/IOPlatformExpert.cpp
+@@ -1922,7 +1922,8 @@ bool
+ J2PlatformExpert::start(IOService * provider)
+ {
+ 	kprintf("J2PlatformExpert::start provider=%s\n", provider ? provider->getName() : "(null)");
+-	if (!super::start(provider)) {
++	/* IOPlatformExpert.cpp punya "#define super IOService": super::start di sini = IOService::start (kosong), BUKAN IOPlatformExpert::start. */
++	if (!IODTPlatformExpert::start(provider)) {
+ 		kprintf("J2PlatformExpert: super::start gagal\n");
+ 		return false;
+ 	}
