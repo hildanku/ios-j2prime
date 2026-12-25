@@ -1,5 +1,5 @@
 --- a3/bsd/kern/bsd_init.c	2026-12-25 21:10:59.989314382 +0700
-+++ b3/bsd/kern/bsd_init.c	2026-12-25 21:11:00.987335513 +0700
++++ b3/bsd/kern/bsd_init.c	2026-12-25 21:23:08.341735345 +0700
 @@ -449,7 +449,7 @@
  	boolean_t       netboot = FALSE;
  #endif
@@ -9,6 +9,15 @@
  
  	throttle_init();
  
+@@ -845,7 +845,7 @@
+ #endif
+ 
+ 	bsd_init_kprintf("calling sysctl_mib_init\n");
+-	sysctl_mib_init()
++	sysctl_mib_init();
+ 
+ 	bsd_init_kprintf("calling bsd_autoconf\n");
+ 	bsd_autoconf();
 --- a3/osfmk/kern/startup.c	2026-12-25 21:11:00.196318765 +0700
 +++ b3/osfmk/kern/startup.c	2026-12-25 21:11:00.987335513 +0700
 @@ -231,14 +231,14 @@
