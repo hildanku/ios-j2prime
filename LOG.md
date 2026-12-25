@@ -351,3 +351,14 @@ Format: tanggal - fase - perintah/aksi - hasil. Tandai **[observasi]** atau
   untuk loader (puluhan MB dalam hitungan detik). Jika perlu CMD18: satu varian per boot + reset controller.
 - Tahap D (nvram 8 MiB via CMD17) belum terverifikasi; A+B (3 MiB) sudah.
 - Catatan: `boot` kini berisi image uji M3c (pass B menyerahkan ke TWRP), bukan boot stok Android.
+
+## 2026-12-25 (M3 langkah 3: loader dari cache TERBUKTI)
+- Keputusan user: pakai partisi `cache` (p27, LBA 6701056, 400 MiB) untuk pack awal. Backup mentah p27 (md5
+  5a8b9476...) di `backups/cache/` (gitignored). `/cache` di-umount, `pack_test.bin` (4198912 B, md5 621e82e4...)
+  di-dd ke awal p27: ext4 cache SENGAJA tertimpa (Android cukup memformat ulang cache). Baca-balik cocok.
+- Format pack J2PK (`scripts/mkpack.py`): sektor 0 header + tabel entri, payload mulai di sektor kelipatan 8.
+- **[observasi]** `boot_m3d_main.img` (md5 4c254db4...): header terbaca, magic/ver/n benar, hash tabel cocok
+  (865759f6). Entri `test` 4.194.427 B dimuat ke 0x60000000 lewat CMD17 (8193 sektor), FNV dari RAM = 4a8e58e3 =
+  header. "M3d OK". Waktu muat GPT4 = 13.108.027 tick; **[dugaan]** 13 MHz -> ~1,0 dtk per 4 MiB (~4 MB/s).
+- Berikutnya: loader tahap-2 sungguhan = muat payload (kernel XNU + ADT + ramdisk) ke alamat final, turun EL2->EL1,
+  lompat. Itu bergantung pada M4 (ADT) dan M5 (patch XNU); sementara bisa menguji turun EL2->EL1 + lompat ke stub A64.

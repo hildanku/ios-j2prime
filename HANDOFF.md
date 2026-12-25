@@ -128,27 +128,17 @@ Baca juga: `LOG.md` (kronologi lengkap), `PLAN.md`, `phase2/FINDINGS.md`,
   `phase4/m3/expected_lba0_15.txt` (butuh log RAM dari TWRP). Setelah tes HP tidak keluar
   dari layar (bug counter di atas).
 
-## 9. KONDISI HP SAAT HANDOFF (belum jelas)
-- Image di `boot`: `phase4/m3/out/boot_m3_main.img` versi perbaikan (sha256 fdbab24f9eeb5662...),
-  di-flash via Heimdall 15:0x. Setelah itu HP menampilkan **logo petir baterai (charger
-  mode)** dan **tidak muncul di adb/USB**; user mencabut/memasang baterai tetapi HP tetap
-  tidak masuk TWRP. User sedang tidak di depan komputer. Penyebab belum diketahui:
-  (a) charger mode karena urutan USB/Power, atau (b) image tes bermasalah lagi.
-- Rencana pemulihan yang disarankan: Download mode (satu-satunya langkah butuh Vol Up),
-  flash **TWRP biasa** `bahan/twrp/extracted/recovery.img` ke `boot`
-  (`heimdall flash --boot ... --no-reboot`), nyalakan dengan Power dulu baru USB, pastikan
-  TWRP stabil, lalu jalankan lagi tes M3 perbaikan lewat dd dan baca log (cek baris
-  "counter BERJALAN/BEKU", hash LBA0-15 vs expected_lba0_15.txt).
+## 9. KONDISI HP (diperbarui 2026-12-25 15:45)
+- HP di TWRP, adb jalan. `boot` = image uji `boot_m3d_main.img` (md5 4c254db4...; pass B menyerahkan ke
+  TWRP, jadi tetap bisa dipakai/direstart lewat `adb reboot`). Android TIDAK boot selama `boot` berisi ini.
+- `cache` (p27) = pack uji J2PK mentah (ext4 tertimpa; backup di `backups/cache/`).
+- Pemulihan "charger mode": Power dulu sampai logo Samsung, baru colok USB. Pemulihan keras: Download mode
+  + `heimdall flash --boot bahan/twrp/extracted/recovery.img --no-reboot` (terbukti jalan).
 
 ## 10. Langkah berikutnya
-1. Pulihkan TWRP (bagian 9), verifikasi tes M3 perbaikan + bandingkan hash sektor.
-2. M3 lanjut: baca banyak sektor (CMD18/loop CMD17) + ukur kecepatan; pilih lokasi image
-   XNU/ADT/ramdisk di eMMC (keputusan user; jangan hapus Android tanpa izin); loader
-   tahap-2 yang memuat ke RAM, turun EL2->EL1, lompat ke kernel.
-3. M4 (bisa dikerjakan offline tanpa HP): ADT untuk MT6737T dengan `tools/mkadt.py` repo
-   induk; sumber alamat = `phase2/from-twrp/device-tree/` (DT Linux hidup, di-.gitignore)
-   dan `phase2/FINDINGS.md`.
-4. M5: patch xnu-4903 untuk Cortex-A53 generik, PSCI v0.1 (SMP), GIC 0x10220000, timer
-   (counter bermasalah: cek CPUXGPT), konsol layar/ramoops sebagai log.
-5. Opsional: salin backup ke disk lain; user menghapus folder salah di repo induk; push ke
-   GitHub bila diminta; MUIC JIG UART (butuh USB-UART berlevel benar) bila log RAM kurang.
+1. M3 selesai: eMMC PIO CMD17 terbukti (hash cocok dgn backup, 4 MiB ke RAM ~1 dtk). CMD18 gagal (controller
+   MTK tersangkut sibuk; prioritas rendah). Counter GPT4 (0x10004040+8) berjalan; CNTPCT beku.
+2. Uji turun EL2->EL1 + lompat ke stub A64 dari payload pack (tanpa XNU), lalu M4 (ADT MT6737T dgn
+   `tools/mkadt.py` repo induk; sumber alamat `phase2/from-twrp/device-tree/`, `phase2/FINDINGS.md`).
+3. M5: patch xnu-4903 untuk Cortex-A53, PSCI, GIC 0x10220000, timer (CPUXGPT/GPT4), konsol layar/ramoops.
+4. Opsional: salin backup ke disk lain; user menghapus `../phase4` salah di repo induk; push bila diminta.
