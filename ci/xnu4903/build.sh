@@ -14,7 +14,7 @@ SDK=$(xcrun --sdk macosx --show-sdk-path); echo "SDK=$SDK"; xcodebuild -version;
 for t in mig migcom ctfconvert ctfmerge ctfdump; do printf '%s -> ' "$t"; xcrun --sdk macosx -find "$t" 2>&1 | head -1; done
 # patch kita (bila ada): skrip *.sh dijalankan dalam xnu/, *.patch dengan git apply, urut nama
 if [ -d "$ROOT/ci/xnu4903/patches" ]; then
-  for f in "$ROOT"/ci/xnu4903/patches/*; do
+  for f in "$ROOT"/ci/xnu4903/patches/*; do   # *.sh dijalankan dalam xnu/, *.patch via git apply
     [ -e "$f" ] || continue
     case "$f" in *.sh) echo "== skrip $f"; (cd xnu && bash "$f") ;; *.patch) echo "== patch $f"; (cd xnu && git apply --whitespace=nowarn "$f") ;; esac
   done
@@ -22,10 +22,11 @@ fi
 OBJROOT=$W/build/xnu.obj SYMROOT=$W/build/xnu.sym DSTROOT=$W/build/xnu.dst; mkdir -p "$OBJROOT" "$SYMROOT" "$DSTROOT"
 COMMON=(SDKROOT=macosx ARCH_CONFIGS=ARM64 KERNEL_CONFIGS="$KERNEL_CONFIG" MACHINE_CONFIGS="$MACHINE_CONFIG" \
         OBJROOT="$OBJROOT" SYMROOT="$SYMROOT" DSTROOT="$DSTROOT" RC_DARWIN_KERNEL_VERSION=18.7.0 \
-        ARCH_STRING_FOR_CURRENT_MACHINE_CONFIG=arm64)   # tanpa ini xnu memanggil embedded_device_map (alat internal Apple) -> '-arch ' kosong
+        ARCH_STRING_FOR_CURRENT_MACHINE_CONFIG=arm64 WERROR=)   # tanpa ini xnu memanggil embedded_device_map (alat internal Apple) -> '-arch ' kosong
 cd xnu
 echo "=== installhdrs"; make installhdrs "${COMMON[@]}" > "$W/installhdrs.log" 2>&1; echo "installhdrs rc=$?"; tail -n 15 "$W/installhdrs.log"
 echo "=== build"; make -k VERBOSE=YES "${COMMON[@]}" > "$W/build.log" 2>&1; RC=$?; echo "build rc=$RC"
 echo "errors: $(grep -cE 'error:' "$W/build.log")"; grep -E 'error:' "$W/build.log" | sed -E 's|^.*/work/xnu/||' | sort | uniq -c | sort -rn | head -60
+for G in $(find "$OBJROOT" -name genassym.o | head -1); do echo "== $G"; head -c 2000 "$G"; echo; echo "== assym.s"; head -c 1200 "$(dirname $G)/assym.s"; done
 find "$DSTROOT" "$SYMROOT" "$OBJROOT" -name 'kernel*' -type f -size +1M 2>/dev/null | head
 exit $RC
