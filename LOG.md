@@ -489,3 +489,4 @@ Format: tanggal - fase - perintah/aksi - hasil. Tandai **[observasi]** atau
 - gdb di QEMU: thread utama tidur di `ml_get_max_cpus` (event `&max_cpus_initialized`) karena `ml_init_max_cpus` tak pernah dipanggil -> patch 0700.
 - Dengan poke gdb boot lanjut sampai `kb: before read_random`, lalu data abort di `lck_mtx_lock(NULL)` (prng.lock.mutex) -> patch 0800 (PRNG sementara).
 - Belum dibangun di CI; hasil uji akan dicatat di HANDOFF bagian 6.
+- CI 51825491668 (0700+0800) sukses; QEMU: bsd_init sampai mbinit, macet di waitForSystemMapper -> patch 0900.

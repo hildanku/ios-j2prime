@@ -83,6 +83,9 @@ Diperbarui 2026-12-25 (akhir sesi 3). Bahasa kerja dengan user: **Indonesia**. L
 - **Perbaikan di repo (BELUM dibangun/diuji)**: patch `0700-j2-max-cpus.patch` (`ml_init_max_cpus(1)` di `J2PlatformExpert::start`) dan `0800-j2-prng.patch`
   (prng_fns sementara xoshiro256** di `prng_random.c` + `j2_prng_register()` dipanggil di `kernel_bootstrap_thread` sebelum `read_random`; BUKAN kriptografis,
   hanya untuk bring-up). Patch lolos `git apply` urut 0200/0500/0600/0700/0800 pada pohon bersih; blok PRNG dikompilasi terpisah dengan clang host (-Wall -Wextra bersih).
+- **Hasil run CI 51825491668 (patch 0700+0800) di QEMU [observasi]**: lolos `read_random`, `vm_set_restrictions`, masuk `bsd_init` (kmeminit, kauth, procinit, bufferinit, IOKitInitializeTime, ubc_init, vfsinit, mbinit).
+  Macet baru: `mbinit` -> `IOMapper::waitForSystemMapper` tidur selamanya (tak ada yang memanggil `IOMapper::setMapperRequired`). Kernel: `kernel-src/built/mt6737t_prng.unstripped`.
+- Patch `0900-j2-no-iommu.patch` (`IOMapper::setMapperRequired(false)` di `J2PlatformExpert::start`) ditambahkan; BELUM dibangun/diuji.
   Setelah `read_random` kemungkinan ada masalah berikutnya (vm_set_restrictions, bsd_init, ...): ulangi siklus gdb/QEMU.
 - Teknik debug yang berhasil: gdb `hbreak` di `assert_wait` (0x...ea790) mencetak event + rantai fp; `monitor pmemsave 0x43fce000 65536 "file"` dari gdb menyimpan konsol ramoops
   (tanda kutip wajib). Hati-hati: `pkill -f ...` mematikan shell sendiri; QEMU lama yang masih hidup menahan port 1234 (gdb tersambung ke QEMU basi).
