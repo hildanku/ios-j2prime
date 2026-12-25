@@ -30,7 +30,21 @@ COMMON=(SDKROOT=macosx ARCH_CONFIGS=ARM64 KERNEL_CONFIGS="$KERNEL_CONFIG" MACHIN
         OBJROOT="$OBJROOT" SYMROOT="$SYMROOT" DSTROOT="$DSTROOT" RC_DARWIN_KERNEL_VERSION=18.7.0 \
         ARCH_STRING_FOR_CURRENT_MACHINE_CONFIG=arm64 WERROR= INCFLAGS_SDK="-I$FAKE -I$SDK/usr/local/include/kernel")   # tanpa ini xnu memanggil embedded_device_map (alat internal Apple) -> '-arch ' kosong
 cd xnu
-echo "=== installhdrs"; make installhdrs "${COMMON[@]}" > "$W/installhdrs.log" 2>&1; echo "installhdrs rc=$?"; tail -n 15 "$W/installhdrs.log"
+FAKEROOT=$W/fakeroot
+# 1) header xnu -> fakeroot (Kernel.framework/PrivateHeaders): dibutuhkan libfirehose_kernel
+HDR_ARGS=("${COMMON[@]/DSTROOT=*/DSTROOT=$FAKEROOT}")
+echo "=== installhdrs"; make installhdrs "${HDR_ARGS[@]}" > "$W/installhdrs.log" 2>&1; echo "installhdrs rc=$?"; grep -E 'Error [0-9]|error:' "$W/installhdrs.log" | grep -vE 'xcrun|ctf' | head -5
+# 2) libplatform header (_simple.h dll.) + libfirehose_kernel.a dari libdispatch (xcodebuild), seperti darwin-xnu-build
+cd "$W"
+[ -d libplatform ] || git clone -q --depth 1 --branch "$(tag libplatform)" https://github.com/apple-oss-distributions/libplatform.git libplatform
+mkdir -p "$FAKEROOT/usr/local/include"; cp -R libplatform/include/. "$FAKEROOT/usr/local/include/"; cp -R libplatform/private/. "$FAKEROOT/usr/local/include/"
+XC=libdispatch/xcodeconfig/libfirehose_kernel.xcconfig
+sed -i.bak 's|$(SDKROOT)/System/Library/Frameworks/Kernel.framework/PrivateHeaders|$(FAKEROOT_DIR)/System/Library/Frameworks/Kernel.framework/PrivateHeaders|g; s|$(SDKROOT)/usr/local/include|$(FAKEROOT_DIR)/usr/local/include|g' "$XC"
+echo "=== libfirehose_kernel"; (cd libdispatch && env LD="$(xcrun -find clang)" LDPLUSPLUS="$(xcrun -find clang++)" \
+  xcodebuild install -target libfirehose_kernel -sdk macosx ARCHS=arm64 VALID_ARCHS=arm64 OBJROOT="$W/build/fh.obj" SYMROOT="$W/build/fh.sym" DSTROOT="$FAKEROOT" FAKEROOT_DIR="$FAKEROOT" > "$W/libfirehose.log" 2>&1; echo "libfirehose rc=$?"; tail -n 8 "$W/libfirehose.log")
+FH=$FAKEROOT/usr/local/lib/kernel; ls -la "$FH" 2>&1 | head; [ -f "$FH/liblibfirehose_kernel.a" ] && mv "$FH/liblibfirehose_kernel.a" "$FH/libfirehose_kernel.a"
+cd "$W/xnu"
+COMMON+=(LDFLAGS_KERNEL_SDK="-L$FH")
 echo "=== build"; make -k VERBOSE=YES "${COMMON[@]}" > "$W/build.log" 2>&1; RC=$?; echo "build rc=$RC"
 echo "errors: $(grep -cE 'error:' "$W/build.log")"; grep -E 'error:' "$W/build.log" | sed -E 's|^.*/work/xnu/||' | sort | uniq -c | sort -rn | head -60
 for G in $(find "$OBJROOT" -name genassym.o | head -1); do echo "== $G"; head -c 2000 "$G"; echo; echo "== assym.s"; head -c 1200 "$(dirname $G)/assym.s"; done
