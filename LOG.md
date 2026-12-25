@@ -447,3 +447,9 @@ Format: tanggal - fase - perintah/aksi - hasil. Tandai **[observasi]** atau
   (versi kernel, boot-args, backtrace) tertulis. Di sini ADT, boot_args, MMU, konsol, timer di QEMU terbukti benar.
 - Berikutnya: CI build ulang MT6737T dengan -mcpu=cortex-a53 -> uji di QEMU `cortex-a53` (harus sampai panic yang sama) -> baru HP.
   Setelah itu: platform expert minimal (subclass IODTPlatformExpert + personality di `iokit/KernelConfigTables.cpp`, skor > 0).
+- **[observasi]** CI run 51780231199 (MT6737T, `-mcpu=cortex-a53`): sukses; `kernel-src/built/mt6737t_a53.unstripped`
+  (sha256 2e710ffe...). Di QEMU `-cpu cortex-a53` kernel ini TANPA LSE sampai panic yang sama dengan `-cpu max`
+  ("Unable to find driver for this platform: N51AP"); satu-satunya exception = `udf` sengaja di jalur panic. Konsol ramoops terisi.
+- `scripts/build_m3h.sh kernel-src/built/mt6737t_a53.unstripped` -> `pack_h.bin` 8.476.160 B (md5 8ef58a31..., sha256 6121ace1...,
+  extent 0x888000, verifikasi host OK). Image `boot_m3h_main.img` TIDAK berubah (md5 2b8f1091, sudah di HP). BELUM ditulis ke HP:
+  menunggu izin user (cache p27 saja).
