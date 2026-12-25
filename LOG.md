@@ -233,3 +233,9 @@ Format: tanggal - fase - perintah/aksi - hasil. Tandai **[observasi]** atau
 - **[observasi]** M1b: `boot_m1b.img` (sha256 608a5df6...) di-flash ke `boot` ->
   "boot upload successful" (`--no-reboot`). Menunggu HP kembali ke TWRP untuk
   membaca pstore.
+
+## 2026-12-25 (M1b BERHASIL)
+- **[observasi]** AArch64 berjalan: SMC 0x82000200 sukses, CurrentEL=EL2, MPIDR
+  0x80000000, LK r1=0x1a4f r2=0x48000000. Log dibaca dari console-ramoops
+  (0x43fce000). Percobaan 1 gagal karena baterai dicabut (DRAM hilang);
+  percobaan 2 (`adb reboot` saja) berhasil. Detail: `phase4/M1b-RESULT.md`.
