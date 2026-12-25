@@ -415,3 +415,17 @@ Format: tanggal - fase - perintah/aksi - hasil. Tandai **[observasi]** atau
 - BELUM DIJALANKAN di HP. Menunggu: (1) HP kembali ke TWRP; (2) percobaan CPUXGPT (fakekern, pack 34.304 B, dibangun):
   nyalakan counter arch timer lewat SMC ATF 0x82000201 (INDEX 0x10200674, CTL 0x10200670, CLK_DIV1|EN) dan lihat
   apakah CNTPCT berjalan; (3) loader yang memuat Mach-O dari load command.
+
+## 2026-12-25 (M3h di HP: loader Mach-O + CPUXGPT TERBUKTI; kernel MT6737T diam)
+- Ditulis (izin user "eksekusi", HP di TWRP): `pack_h.bin` (8.128.000 B, md5 7de50231...) ke awal p27 dan
+  `boot_m3h_main.img` (md5 2b8f1091...) ke p14, baca-balik cocok, `adb reboot`; HP kembali ke TWRP sendiri (WDT).
+- **[observasi]** Loader: kmeta OK (text_va 0xfffffff007004000, entry_va ...098098, extent 0x830000, 8 segmen); 8 segmen +
+  ADT dimuat dari eMMC ke RAM dan hash FNV semuanya cocok; ADT PA 0x44834000, boot_args 0x44838000, topOfKernelData
+  0x4483c000, entry PA 0x44098098; lompat ke kernel dari EL1 dengan x0=boot_args.
+- **[observasi] CPUXGPT: `CNTPCT` BEKU -> BERJALAN setelah SMC ATF** (0x82000201: INDEX 0x10200674 <- 0; CTL 0x10200670 <-
+  (ctl & ~0x700) | 0x100 | 1; CTL awal 0x0, sesudah 0x101). CNTFRQ 0xc65d40 (13 MHz). Masalah counter beku SELESAI.
+- **[observasi]** Setelah lompat ke kernel: TIDAK ada keluaran apa pun di ramoops (kernel tidak mencapai serial_init/kprintf),
+  lalu WDT 28 dtk mereset ke TWRP. Belum diketahui: kernel hang di start.s/arm_vm_init, atau exception (tanpa konsol).
+  **[dugaan]** gagal sebelum konsol ramoops hidup (boot paling awal, MMU-off/transisi MMU).
+- Berikutnya: observasi awal boot. Opsi: (a) QEMU virt cortex-a53 (butuh `qemu-system-arm` + `gdb-multiarch`, belum terpasang;
+  alamat RAM sama dengan HP: 0x40000000) memakai pack/ADT yang sama; (b) breadcrumb di start.s (MMU-off) ke ramoops/layar.
