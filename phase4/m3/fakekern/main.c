@@ -1,0 +1,60 @@
+// "Kernel" palsu: memeriksa kontrak boot loader (boot_args xnu-4903 + ADT) seperti yang akan dilakukan XNU.
+#include "common.h"
+#include "console.h"
+#include "bootargs.h"
+#define RD(reg) ({ unsigned long _v; __asm__ volatile("mrs %0, " reg : "=r"(_v)); _v; })
+static int row = 2, bad = 0;
+static void scr(const char *k, u32 v) { char b[9]; hex8(b, v); int x = str(8, 8 + row * 20, k, YEL, 1); str(x + 8, 8 + row * 20, b, WHITE, 1); row++; }
+static void chk(int ok, const char *m) { log_s(ok ? "OK    " : "GAGAL "); log_s(m); log_c('\n'); bad += !ok; }
+// ADT: node = {u32 nprops, u32 nchildren}; prop = {char name[32], u32 len(bit31 flag), value dipad 4}
+static int streq(const u8 *a, const char *b) { while (*b) if (*a++ != (u8)*b++) return 0; return *a == 0; }
+static const u8 *skip_node(const u8 *p) {
+	u32 np = *(const u32 *)p, nc = *(const u32 *)(p + 4); p += 8;
+	for (u32 i = 0; i < np; i++) p += 36 + ((*(const u32 *)(p + 32) & 0x7fffffff) + 3 & ~3u);
+	for (u32 i = 0; i < nc; i++) p = skip_node(p);
+	return p;
+}
+static const u8 *prop(const u8 *node, const char *key, u32 *len) {
+	u32 np = *(const u32 *)node; const u8 *p = node + 8;
+	for (u32 i = 0; i < np; i++) { u32 l = *(const u32 *)(p + 32) & 0x7fffffff; if (streq(p, key)) { *len = l; return p + 36; } p += 36 + ((l + 3) & ~3u); }
+	return 0;
+}
+static const u8 *child(const u8 *node, const char *name) {	// anak langsung dengan property name == name
+	u32 np = *(const u32 *)node, nc = *(const u32 *)(node + 4); const u8 *p = node + 8;
+	for (u32 i = 0; i < np; i++) p += 36 + ((*(const u32 *)(p + 32) & 0x7fffffff) + 3 & ~3u);
+	for (u32 i = 0; i < nc; i++) { u32 l; const u8 *nm = prop(p, "name", &l); if (nm && streq(nm, name)) return p; p = skip_node(p); }
+	return 0;
+}
+void fk_main(const boot_args *ba)
+{
+	u32 l;
+	log_s("FAKEKERN ran\n"); log_kv("CurrentEL=EL", (u32)(RD("CurrentEL") >> 2)); log_kv("x0 boot_args=", (u32)(unsigned long)ba);
+	chk((unsigned long)ba == BOOTARGS_PA, "x0 = PA boot_args yang diharapkan");
+	chk(ba->Revision == 2 && ba->Version == 2, "Revision/Version = 2");
+	chk(ba->physBase == PHYS_BASE && ba->memSize == MEM_SIZE && ba->virtBase == VIRT_BASE, "virtBase/physBase/memSize");
+	chk(ba->topOfKernelData >= BOOTARGS_PA + sizeof(boot_args), "topOfKernelData di atas boot_args");
+	chk(ba->Video.v_baseAddr == FB0 && ba->Video.v_width == W && ba->Video.v_height == H && ba->Video.v_rowBytes == W * 4, "Video");
+	chk((ba->Video.v_depth & 0xff) == 32 && ((ba->Video.v_depth >> 16) & 0xff) + 1 == 2, "Video depth 32 bpp, scale 2");
+	log_s("CommandLine="); log_s(ba->CommandLine); log_c('\n');
+	chk(ba->CommandLine[0] == '-' && ba->CommandLine[1] == 'v', "CommandLine mulai '-v'");
+	// deviceTreeP = VA kernel; ubah ke PA seperti arm_vm_init: pa = va - virtBase + physBase
+	u64 adt_pa = ba->deviceTreeP - ba->virtBase + ba->physBase;
+	log_kv("ADT PA=", (u32)adt_pa); log_kv("ADT len=", ba->deviceTreeLength);
+	chk(adt_pa == ADT_LOAD, "deviceTreeP -> PA ADT");
+	const u8 *root = (const u8 *)adt_pa;
+	chk(skip_node(root) == root + ba->deviceTreeLength, "ADT: skip_node(root) habis tepat di deviceTreeLength");
+	const u8 *ch = child(root, "chosen"); chk(ch != 0, "ADT /chosen");
+	const u8 *db = ch ? prop(ch, "dram-base", &l) : 0; chk(db && l == 8 && *(const u64 *)db == ba->physBase, "ADT dram-base == physBase");
+	const u8 *ds = ch ? prop(ch, "dram-size", &l) : 0; chk(ds && l == 8 && *(const u64 *)ds == ba->memSize, "ADT dram-size == memSize");
+	const u8 *cpus = child(root, "cpus"), *c0 = cpus ? child(cpus, "cpu0") : 0;
+	const u8 *st = c0 ? prop(c0, "state", &l) : 0; chk(st && streq(st, "running"), "ADT /cpus/cpu0 state=running");
+	const u8 *io = child(root, "arm-io"); const u8 *rg = io ? prop(io, "ranges", &l) : 0;
+	chk(rg && l >= 16 && *(const u64 *)(rg + 8) == 0x10000000ull, "ADT arm-io ranges[1] = 0x10000000");
+	const u8 *tt = prop(root, "target-type", &l); chk(tt && streq(tt, "N51"), "ADT target-type = N51");
+	rect(0, 0, W, H, BLACK); str(8, 4, "J2 PRIME FAKEKERN", WHITE, 1);
+	scr("EL    ", (u32)(RD("CurrentEL") >> 2)); scr("BOOTAR", (u32)(unsigned long)ba); scr("ADTPA ", (u32)adt_pa); scr("BAD   ", (u32)bad);
+	log_s(bad ? "FAKEKERN GAGAL\n" : "FAKEKERN OK\n");
+	__asm__ volatile("dsb sy");
+	log_s("fakekern done (WDT akan mereset)\n");
+	for (;;) __asm__ volatile("wfi");
+}
