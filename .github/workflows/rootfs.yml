@@ -1,0 +1,36 @@
+name: rootfs
+
+on:
+  workflow_dispatch:
+    inputs:
+      size_mb:
+        description: Ukuran image HFS+ (MB)
+        default: "8"
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Buat image HFS+ mentah berisi /sbin/launchd uji
+        run: |
+          set -euxo pipefail
+          python3 scripts/mkinit_j2.py launchd
+          hdiutil create -size ${{ inputs.size_mb }}m -fs HFS+ -volname j2root -layout NONE -ov root.dmg
+          MNT=$(hdiutil attach root.dmg -nobrowse -owners on | awk -F'\t' 'END{print $NF}'); echo "mnt=$MNT"
+          sudo mkdir -p "$MNT/sbin" "$MNT/dev" "$MNT/private/var" "$MNT/usr/lib"
+          sudo install -m 755 launchd "$MNT/sbin/launchd"
+          sudo chown -R 0:0 "$MNT/sbin" || true
+          ls -la "$MNT" "$MNT/sbin"
+          sync; hdiutil detach "$MNT"
+          hdiutil convert root.dmg -format UDTO -o root
+          mv root.cdr root-hfs.img; ls -la root-hfs.img; shasum -a 256 root-hfs.img
+          xxd -l 2048 -s 1024 root-hfs.img | head -4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rootfs-j2
+          path: |
+            root-hfs.img
+            launchd
+          retention-days: 14

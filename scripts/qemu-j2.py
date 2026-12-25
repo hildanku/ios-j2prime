@@ -122,6 +122,7 @@ def main():
     ap.add_argument('--cpu', default='cortex-a53', help='mis. max (punya LSE) untuk melewati instruksi yang HP tak punya')
     ap.add_argument('--gdb', action='store_true', help='-s -S: berhenti di awal, tunggu gdb di :1234')
     ap.add_argument('--cmdline', default=DEF_CMDLINE)
+    ap.add_argument('--ramdisk', default=None, help='image disk mentah (mis. HFS+) sebagai root: ditaruh di atas boot_args, ADT /chosen/memory-map/RAMDisk, cmdline rd=md0')
     ap.add_argument('--extra', default='', help='opsi QEMU tambahan (string)')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
@@ -134,11 +135,20 @@ def main():
         mk = [sys.executable, '-I', os.path.join(root, 'scripts/mkadt_j2.py'), a.adt, '--product', prod]
         if a.hp_adt: a.adt = os.path.join(root, 'phase4/m3/out/j2.adt')
         else:
-            subprocess.run(mk + ['--qemu'], check=True, capture_output=True)
+            rdimg = open(a.ramdisk, 'rb').read() if a.ramdisk else None
+            rdsz = ALIGN(len(rdimg), 0x1000) if rdimg else 0
+            subprocess.run(mk + ['--qemu'] + (['--ramdisk', '0x44000000,%#x' % rdsz] if rdimg else []), check=True, capture_output=True)
+            if rdimg:       # ukuran ADT tak bergantung nilai RAMDisk: bangun ulang setelah PA diketahui
+                n0 = len(open(a.adt, 'rb').read()); rd_pa = ALIGN(ALIGN(ALIGN(KERN_LOAD + extent, 0x4000) + n0, 0x4000) + 0x4000, 0x4000)
+                subprocess.run(mk + ['--qemu', '--ramdisk', '%#x,%#x' % (rd_pa, rdsz)], check=True, capture_output=True)
+                a.cmdline += ' rd=md0'
             a.cmdline += ' gicd_off=0 gicc_off=0x10000'      # GIC virt: GICD di basis, GICC +0x10000
     adt = open(a.adt, 'rb').read()
     adt_pa = ALIGN(KERN_LOAD + extent, 0x4000)
     ba_pa = ALIGN(adt_pa + len(adt), 0x4000); top = ba_pa + 0x4000
+    rdimg = open(a.ramdisk, 'rb').read() if a.ramdisk else None
+    if rdimg:
+        rd_pa = top; top = ALIGN(rd_pa + len(rdimg), 0x4000)
     entry_pa = KERN_LOAD + entry - text
     tmp = tempfile.mkdtemp(prefix='qj2_')
     def put(name, data, pa):
@@ -151,6 +161,7 @@ def main():
             print('  %-14s va=%#x pa=%#x file=%#x' % (name, va, KERN_LOAD + va - text, fs), file=sys.stderr)
     put('adt.bin', adt, adt_pa)
     put('bootargs.bin', boot_args(top, adt_pa, len(adt), a.cmdline), ba_pa)
+    if rdimg: put('ramdisk.bin', rdimg, rd_pa); print('ramdisk pa %#x size %#x' % (rd_pa, len(rdimg)), file=sys.stderr)
     put('stub.bin', stub(ba_pa, entry_pa), STUB_PA)
     print('text %#x entry va %#x -> pa %#x; extent %#x; ADT pa %#x; boot_args pa %#x; top %#x' %
           (text, entry, entry_pa, extent, adt_pa, ba_pa, top), file=sys.stderr)

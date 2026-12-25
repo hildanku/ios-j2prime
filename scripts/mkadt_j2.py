@@ -62,7 +62,7 @@ else:
     GIC_SIZE = 0x4000
 
 
-def build(product=None, seed=None):
+def build(product=None, seed=None, ramdisk=None):
     seed = seed if seed is not None else os.urandom(64)
     ph = iter(range(1, 1000))
     P = lambda: ('AAPL,phandle', u32(next(ph)))
@@ -76,7 +76,7 @@ def build(product=None, seed=None):
         ('chip-id', u32(0x8960)),                        # arm-io N51AP asli = s5l8960x-io (nilai chip-id diisi iBoot; 0x8960 = S5L8960X)
         ('display-scale', u32(2)),                       # [OBS] /product artwork-scale-factor = 2 pada N51AP asli
         ('crypto-hash-method', cstr('sha1')),            # [OBS] N51AP asli: sha1
-    ], [node('memory-map', [P()])])
+    ], [node('memory-map', [P()] + ([('RAMDisk', u64(*ramdisk))] if ramdisk else []))])
     cpus = node('cpus', [P(), ('#address-cells', u32(1)), ('#size-cells', u32(0))], [
         node(f'cpu{c}', [
             P(), ('device_type', cstr('cpu')),
@@ -125,7 +125,8 @@ def build(product=None, seed=None):
 
 if __name__ == '__main__':
     prod = sys.argv[sys.argv.index('--product') + 1] if '--product' in sys.argv else None
-    root = build(product=prod, seed=bytes(64) if '--det' in sys.argv else None)
+    rd = tuple(int(x, 0) for x in sys.argv[sys.argv.index('--ramdisk') + 1].split(',')) if '--ramdisk' in sys.argv else None   # PA,UKURAN -> /chosen/memory-map/RAMDisk
+    root = build(product=prod, seed=bytes(64) if '--det' in sys.argv else None, ramdisk=rd)
     blob = adt.serialize(root)
     open(sys.argv[1], 'wb').write(blob)
     if '--dump' in sys.argv:
