@@ -115,7 +115,8 @@ def main():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     ap = argparse.ArgumentParser()
     ap.add_argument('kernel', nargs='?', default=os.path.join(root, 'kernel-src/built/mt6737t.unstripped'))
-    ap.add_argument('--adt', default=os.path.join(root, 'phase4/m3/out/j2.adt'))
+    ap.add_argument('--adt', default=None, help='ADT sendiri; default: dibangun otomatis dengan mkadt_j2.py --qemu (GIC virt, tick jalan)')
+    ap.add_argument('--hp-adt', action='store_true', help='pakai ADT HP (GIC di 0x10220000: di QEMU tak ada tick)')
     ap.add_argument('--out', default='/tmp/qemu-j2')
     ap.add_argument('--secs', type=float, default=10)
     ap.add_argument('--cpu', default='cortex-a53', help='mis. max (punya LSE) untuk melewati instruksi yang HP tak punya')
@@ -127,6 +128,14 @@ def main():
     d, segs, entry = macho(a.kernel)
     text = next(s for s in segs if s[0] == '__TEXT')[1]
     extent = ALIGN(max(s[1] + s[2] for s in segs if s[2] > 0) - text, 0x4000)
+    if a.adt is None:
+        a.adt = os.path.join(a.out, 'j2.adt')
+        prod = os.path.join(root, 'bahan/ipsw-iphone6-1-12.5.8/n51ap.adt')
+        mk = [sys.executable, '-I', os.path.join(root, 'scripts/mkadt_j2.py'), a.adt, '--product', prod]
+        if a.hp_adt: a.adt = os.path.join(root, 'phase4/m3/out/j2.adt')
+        else:
+            subprocess.run(mk + ['--qemu'], check=True, capture_output=True)
+            a.cmdline += ' gicd_off=0 gicc_off=0x10000'      # GIC virt: GICD di basis, GICC +0x10000
     adt = open(a.adt, 'rb').read()
     adt_pa = ALIGN(KERN_LOAD + extent, 0x4000)
     ba_pa = ALIGN(adt_pa + len(adt), 0x4000); top = ba_pa + 0x4000

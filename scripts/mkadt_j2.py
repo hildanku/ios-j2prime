@@ -26,6 +26,7 @@ UART0 = 0x11002000                                   # [OBS] apuart0
 MSDC0 = 0x11230000                                   # [OBS] eMMC
 FB, FB_W, FB_H, FB_STRIDE = 0x7fafe000, 540, 960, 2160   # [OBS] M2: OVL0 layer 3
 TIMEBASE = 13000000                                  # [OBS] CNTFRQ = 0xc65d40
+WDT = 0x10212000
 CPU_HZ = 1300000000                                  # [OBS] DT Linux clock-frequency 1.3 GHz
 
 
@@ -52,6 +53,13 @@ def product_node(path, ph):
         if dict((k, v) for k, f, v in c.props).get('name') == b'product\0':
             return [copy_node(c, ph)]     # termasuk anak (camera, facetime, ...): dibaca MobileGestalt
     raise SystemExit(f'{path}: tidak ada node product')
+
+
+if '--qemu' in sys.argv:      # hanya untuk scripts/qemu-j2.py: GIC virt; boot-arg gicd_off=0 gicc_off=0x10000
+    SOC_BASE = GIC_BASE = CPUXGPT = APXGPT = UART0 = MSDC0 = WDT = 0x08000000
+    GIC_SIZE = 0x20000
+else:
+    GIC_SIZE = 0x4000
 
 
 def build(product=None, seed=None):
@@ -91,14 +99,14 @@ def build(product=None, seed=None):
     ], [
         node('gic', [P(), ('compatible', cstr('mediatek,mt6735-gic') + cstr('arm,cortex-a15-gic')),
                      ('interrupt-controller', cstr('master')),     # DTFindEntry("interrupt-controller","master")
-                     ('reg', u64(GIC_BASE - SOC_BASE, 0x4000))]),    # GICD 0x1000 + GICC 0x2000; dipetakan sekaligus
+                     ('reg', u64(GIC_BASE - SOC_BASE, GIC_SIZE))]),    # GICD 0x1000 + GICC 0x2000; dipetakan sekaligus
         node('timer', [P(), ('device_type', cstr('timer')), ('compatible', cstr('mediatek,mt6735-apxgpt')),
                        ('reg', u64(APXGPT - SOC_BASE, 0x1000)),
                        ('cpuxgpt', u64(CPUXGPT - SOC_BASE, 0x1000))]),
         node('uart0', [P(), ('compatible', cstr('mediatek,mt6735-uart')), ('reg', u64(UART0 - SOC_BASE, 0x1000)),
                        ('baud', u32(115200))]),
         node('msdc0', [P(), ('compatible', cstr('mediatek,mt6735-mmc')), ('reg', u64(MSDC0 - SOC_BASE, 0x1000))]),
-        node('wdt', [P(), ('no-pmu', u32(1)), ('reg', u64(0x10212000 - SOC_BASE, 0x1000))]),
+        node('wdt', [P(), ('no-pmu', u32(1)), ('reg', u64(WDT - SOC_BASE, 0x1000))]),
     ])
     fbcon = node('j2-fbcon', [P(), ('reg', u64(FB, FB_STRIDE * FB_H)), ('width', u32(FB_W)), ('height', u32(FB_H)),
                               ('stride', u32(FB_STRIDE))])

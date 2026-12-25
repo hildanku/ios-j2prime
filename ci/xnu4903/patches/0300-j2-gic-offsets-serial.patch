@@ -1,0 +1,51 @@
+
+--- a/osfmk/arm/arm_init.c	2026-12-25 19:55:23.884337079 +0700
++++ b/osfmk/arm/arm_init.c	2026-12-25 19:55:24.326346252 +0700
+@@ -425,6 +425,9 @@
+ 	if (kern_feature_override(KF_SERIAL_OVRD)) {
+ 		serialmode = 0;
+ 	}
++#if defined(ARM64_BOARD_CONFIG_MT6737T)
++	serialmode |= SERIALMODE_OUTPUT;     /* tak ada UART: printf/IOLog juga ke konsol ramoops (serial_putc) */
++#endif
+ 
+ 	if (serialmode & SERIALMODE_OUTPUT) {                 /* Start serial if requested */
+ 		(void)switch_to_serial_console(); /* Switch into serial mode */
+
+--- a/pexpert/arm/pe_identify_machine.c	2026-12-25 19:55:23.989339258 +0700
++++ b/pexpert/arm/pe_identify_machine.c	2026-12-25 19:55:24.326346252 +0700
+@@ -327,6 +327,9 @@
+ 
+ #if defined(ARM_BOARD_CLASS_MT6737T)
+ static struct tbd_ops    mt6737t_funcs = {NULL, NULL, NULL};
++/* Offset GICD/GICC dari gPicBase; bisa diganti lewat boot-arg gicd_off/gicc_off (QEMU virt: 0 dan 0x10000). */
++uint32_t mt6737t_gicd_off = MT6737T_GICD_OFF;
++uint32_t mt6737t_gicc_off = MT6737T_GICC_OFF;
+ #endif /* defined(ARM_BOARD_CLASS_MT6737T) */
+ 
+ vm_offset_t     gPicBase;
+@@ -568,6 +571,11 @@
+ 		DTGetProperty(entryP, "reg", (void **)&reg_prop, &prop_size);
+ 		gPicBase = ml_io_map(soc_phys + *reg_prop, *(reg_prop + 1));
+ 		kprintf("pe_arm_map_interrupt_controller: gPicBase: 0x%lx\n", (unsigned long)gPicBase);
++#if defined(ARM_BOARD_CLASS_MT6737T)
++		PE_parse_boot_argn("gicd_off", &mt6737t_gicd_off, sizeof(mt6737t_gicd_off));
++		PE_parse_boot_argn("gicc_off", &mt6737t_gicc_off, sizeof(mt6737t_gicc_off));
++		kprintf("GIC: gicd_off=0x%x gicc_off=0x%x\n", mt6737t_gicd_off, mt6737t_gicc_off);
++#endif
+ 	}
+ 	if (gPicBase == 0) {
+ 		kprintf("pe_arm_map_interrupt_controller: failed to find the interrupt-controller.\n");
+@@ -593,9 +601,9 @@
+  * GICv2 minimal (MT6737T): hanya PPI timer virtual (27) yang dipakai kernel untuk tick; interupsi perangkat lain
+  * baru lewat driver IOKit nanti. gPicBase = 0x10220000: GICD +0x1000, GICC +0x2000.
+  */
+-#define MT6737T_GICD32(o) (*(volatile uint32_t *)(gPicBase + MT6737T_GICD_OFF + (o)))
+-#define MT6737T_GICD8(o)  (*(volatile uint8_t *)(gPicBase + MT6737T_GICD_OFF + (o)))
+-#define MT6737T_GICC32(o) (*(volatile uint32_t *)(gPicBase + MT6737T_GICC_OFF + (o)))
++#define MT6737T_GICD32(o) (*(volatile uint32_t *)(gPicBase + mt6737t_gicd_off + (o)))
++#define MT6737T_GICD8(o)  (*(volatile uint8_t *)(gPicBase + mt6737t_gicd_off + (o)))
++#define MT6737T_GICC32(o) (*(volatile uint32_t *)(gPicBase + mt6737t_gicc_off + (o)))
+ void
+ mt6737t_gic_init(boolean_t boot_cpu)
+ {
