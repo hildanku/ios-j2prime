@@ -30,9 +30,20 @@ per baris, 540x960, depth 32), deviceTreeP = alamat ADT di RAM, CommandLine mis.
 - **Identitas**: `compatible N51AP,iPhone6,1`, `model iPhone6,1`, `target-type N51`, `chip-id 0x8960` [GUESS A7].
   `unique-chip-id` sintetis. `/product` BELUM ADA: harus dari DeviceTree N51AP asli (lihat di bawah).
 
+## DeviceTree N51AP asli (diunduh 2026-12-25, izin user) [observasi]
+- `Firmware/all_flash/DeviceTree.n51ap.im4p` (103.685 B, CRC-32 ok) dari IPSW 12.5.8, di
+  `bahan/ipsw-iphone6-1-12.5.8/devicetree/` (gitignored). TIDAK terenkripsi (IM4P polos, `tools/adt.py unwrap`
+  -> `n51ap.adt` 103.624 B). Root: `device_type=bootrom`, `compatible N51AP|iPhone6,1|AppleARM`,
+  `crypto-hash-method=sha1`; arm-io: `device_type=s5l8960x-io`, `compatible arm-io,s5l8960x`, `ranges={0,0x200000000,
+  0x100000000}` (SoC base asli 0x2_0000_0000), 55 anak (aic, aic-timebase, pmgr, wdt, gpio, mcc, uart0-6, disp0...);
+  cpus `compatible apple,cyclone`, `state running/waiting`, properti frekuensi 8 B. Nilai iBoot (chip-id, board-id,
+  display-scale, serial, dsb.) berupa placeholder/nol di file; `/product` penuh dengan anak (camera, facetime...),
+  `artwork-scale-factor=2`, `product-name=iPhone 5s`.
+- `mkadt_j2.py --product` menyalin `/product` lengkap (rekursif, tanpa properti placeholder, phandle di-nomori ulang,
+  tanpa duplikat) + `buttons`; ADT hasil 9392 B, `check_adt_j2.py` semua OK.
+
 ## Belum diketahui / harus dikerjakan
-1. **/product dan identitas lain** dari DeviceTree iPhone 5s asli (`Firmware/all_flash/all_flash.n51ap.production/
-   DeviceTree.n51ap.im4p` di IPSW; mungkin terenkripsi IMG4 untuk iOS 12: perlu dicek). Perlu izin user untuk unduh.
+1. (SELESAI) /product dari N51AP asli sudah dipakai. Masih tebakan: `chip-id` 0x8960 (konsisten s5l8960x), `bus/memory-frequency`.
 2. **Interrupt controller**: xnu-4903 untuk A7 memakai AIC, bukan GIC: `pe_arm_map_interrupt_controller` hanya
    memetakan `reg`; driver interrupt (AIC) dan timer (Apple "pe_arm_init_timer" memakai arch timer + FIQ) harus
    diganti/ditambal di M5 (GICv2 0x10220000 + arch timer yang CNTPCT-nya beku: perlu CPUXGPT dinyalakan).

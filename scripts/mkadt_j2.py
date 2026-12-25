@@ -36,15 +36,21 @@ def node(name, props=(), children=()):
     return n
 
 
-def product_node(path):
+def copy_node(n, ph):
+    """Salin node dari ADT asli tanpa properti placeholder (diisi iBoot dari syscfg) dan tanpa phandle lama."""
+    props = [(k, v) for k, f, v in n.props if not f and k not in ('name', 'AAPL,phandle')]
+    name = dict((k, v) for k, f, v in n.props)['name'].rstrip(b'\0').decode()
+    return node(name, [ph()] + props, [copy_node(c, ph) for c in n.children])
+
+
+def product_node(path, ph):
     if not path or not os.path.exists(path):
         print('peringatan: tidak ada /product (N51AP DeviceTree belum ada)', file=sys.stderr)
         return []
     root, _ = adt.parse(open(path, 'rb').read())
     for c in root.children:
         if dict((k, v) for k, f, v in c.props).get('name') == b'product\0':
-            props = [(k, v) for k, f, v in c.props if not f and k not in ('name', 'AAPL,phandle')]
-            return [node('product', props)]
+            return [copy_node(c, ph)]     # termasuk anak (camera, facetime, ...): dibaca MobileGestalt
     raise SystemExit(f'{path}: tidak ada node product')
 
 
@@ -59,8 +65,9 @@ def build(product=None, seed=None):
         ('debug-enabled', u32(1)),
         ('firmware-version', cstr('j2prime-loader')),
         ('unique-chip-id', u64(0x4a32505249010001)),     # sintetis ('J2PRI' + 1), bukan ECID HP
-        ('chip-id', u32(0x8960)),                        # [GUESS] A7 (S5L8960X) yang diharapkan userland iPhone 5s
-        ('display-scale', u32(2)),                       # [GUESS] iPhone 5s = 2x (HP kita 540x960 = 270x480 pt)
+        ('chip-id', u32(0x8960)),                        # arm-io N51AP asli = s5l8960x-io (nilai chip-id diisi iBoot; 0x8960 = S5L8960X)
+        ('display-scale', u32(2)),                       # [OBS] /product artwork-scale-factor = 2 pada N51AP asli
+        ('crypto-hash-method', cstr('sha1')),            # [OBS] N51AP asli: sha1
     ], [node('memory-map', [P()])])
     cpus = node('cpus', [P(), ('#address-cells', u32(1)), ('#size-cells', u32(0))], [
         node(f'cpu{c}', [
@@ -96,13 +103,16 @@ def build(product=None, seed=None):
     fbcon = node('j2-fbcon', [P(), ('reg', u64(FB, FB_STRIDE * FB_H)), ('width', u32(FB_W)), ('height', u32(FB_H)),
                               ('stride', u32(FB_STRIDE))])
     defaults = node('defaults', [P(), ('no-effaceable-storage', u32(1))])
+    # N51AP asli: device_type 'buttons', nama tombol; iPhone 5s punya Home (home-button-type tidak ada = 0).
+    buttons = node('buttons', [P(), ('compatible', cstr('buttons')), ('device_type', cstr('buttons')),
+                               ('button-names', cstr('hold') + cstr('menu') + cstr('voldown') + cstr('volup') + cstr('ringerab'))])
     return node('device-tree', [
         P(),
         ('compatible', cstr('N51AP') + cstr('iPhone6,1') + cstr('samsung,grandpplte') + cstr('mediatek,mt6737t') + cstr('AppleARM')),
         ('model', cstr('iPhone6,1')), ('target-type', cstr('N51')), ('target-sub-type', cstr('N51AP')),
-        ('manufacturer', cstr('Apple Inc.')),
+        ('manufacturer', cstr('Apple Inc.')), ('device_type', cstr('bootrom')),   # [OBS] N51AP asli
         ('#address-cells', u32(2)), ('#size-cells', u32(2)),
-    ], [chosen, defaults, cpus, arm_io, fbcon] + product_node(product))
+    ], [chosen, defaults, cpus, arm_io, fbcon, buttons] + product_node(product, P))
 
 
 if __name__ == '__main__':

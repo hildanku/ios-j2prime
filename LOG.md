@@ -375,3 +375,11 @@ Format: tanggal - fase - perintah/aksi - hasil. Tandai **[observasi]** atau
   "M3e STUB OK". **CNTPCT tetap BEKU di EL1** (jadi bukan soal trap EL2; counter memang tidak jalan; GPT4 berjalan).
 - M3 (loader tahap-2 dasar) selesai. Berikutnya: M4 (ADT MT6737T, offline) dan M5 (patch xnu-4903; timer XNU
   butuh sumber waktu: CPUXGPT/arch counter harus dinyalakan, atau pakai GPT4).
+
+## 2026-12-25 (M4: ADT MT6737T untuk xnu-4903)
+- `scripts/mkadt_j2.py` + `scripts/check_adt_j2.py` + `phase4/M4-DESIGN.md`: ADT 9392 B, semua pemeriksaan terhadap
+  lookup xnu-4903.270.47 (cpus, arm-io ranges[1], interrupt-controller master, timer, chosen) lulus.
+  RAM XNU = 0x44000000 + 832 MiB. Analisis source xnu lewat `gh api` (tidak diunduh ke repo).
+- Izin user: unduh `DeviceTree.n51ap.im4p` (103.685 B) dari IPSW 12.5.8 via range request. Tidak terenkripsi;
+  /product lengkap dipakai. Tak ada tulis ke HP pada M4.
+- Berikutnya: loader isi boot_args (rev 2) + muat kernel/ADT; M5 patch xnu-4903 (AIC->GICv2, timer, A53).
