@@ -1,0 +1,39 @@
+--- a3/bsd/kern/bsd_init.c	2026-12-25 21:10:59.989314382 +0700
++++ b3/bsd/kern/bsd_init.c	2026-12-25 21:11:00.987335513 +0700
+@@ -449,7 +449,7 @@
+ 	boolean_t       netboot = FALSE;
+ #endif
+ 
+-#define bsd_init_kprintf(x...) /* kprintf("bsd_init: " x) */
++#define bsd_init_kprintf(x...) kprintf("bsd_init: " x)
+ 
+ 	throttle_init();
+ 
+--- a3/osfmk/kern/startup.c	2026-12-25 21:11:00.196318765 +0700
++++ b3/osfmk/kern/startup.c	2026-12-25 21:11:00.987335513 +0700
+@@ -231,14 +231,14 @@
+ static inline void
+ kernel_bootstrap_log(const char *message)
+ {
+-//	kprintf("kernel_bootstrap: %s\n", message);
++	kprintf("kernel_bootstrap: %s\n", message);
+ 	kernel_debug_string_early(message);
+ }
+ 
+ static inline void
+ kernel_bootstrap_thread_log(const char *message)
+ {
+-//	kprintf("kernel_bootstrap_thread: %s\n", message);
++	kprintf("kernel_bootstrap_thread: %s\n", message);
+ 	kernel_debug_string_early(message);
+ }
+ 
+@@ -456,7 +456,7 @@
+ {
+ 	processor_t             processor = current_processor();
+ 
+-#define kernel_bootstrap_thread_kprintf(x...) /* kprintf("kernel_bootstrap_thread: " x) */
++#define kernel_bootstrap_thread_kprintf(x...) kprintf("kernel_bootstrap_thread: " x)
+ 	kernel_bootstrap_thread_log("idle_thread_create");
+ 	/*
+ 	 * Create the idle processor thread.
