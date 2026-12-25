@@ -258,3 +258,19 @@ Format: tanggal - fase - perintah/aksi - hasil. Tandai **[observasi]** atau
   terpotong jadi 26 dtk. Perbaikan: `_Static_assert(WDT_SECONDS<=30)`, `wdt_kick()`
   di loop tunggu A64, WDT 20 dtk. M2 v2 dibangun (sha256 0d33a15d...), belum di-flash.
   Hasil visual layar belum dilaporkan user.
+
+## 2026-12-25 (M2 terlihat di layar; geometri diukur lewat register)
+- **[observasi]** Foto layar (user): M2 TAMPIL. Teks, bingkai putih, penggaris,
+  batang warna terbaca; nilai benar (EL=2, MPIDR 80000000, r1 00001A4F, r2
+  48000000, r0 0, CNTFRQ 00C65D40). Format piksel = ARGB8888 LE (dword 0xffff0000
+  merah, 0xff0000ff biru). TAPI tampilan bergeser horizontal dan terbungkus:
+  awal tiap baris ("J2", "EL", "MPI", "LK") muncul di tepi kanan di balik garis
+  bingkai. Teks tegak, garis tepi lurus => pitch layar = 540 px (bukan 544);
+  ada offset konstan (perkiraan kasar ~50 px, foto miring). Linux fb0:
+  stride 2176 B (544 px), virtual 544x1920, mode 540x960 (itu setelan Linux,
+  bukan LK).
+- Rencana: baca register OVL0 (0x14007000) dan RDMA0 (0x14008000) yang diprogram
+  LK (alamat dari `ddp_reg_pa_base` kernel G532G; offset: OVL L0_ADDR 0xf40,
+  L0_PITCH 0x44, L0_SRC_SIZE 0x38, L0_CON 0x30; RDMA MEM_START 0xf00, PITCH 0x2c)
+  untuk mendapat alamat/pitch scanout pasti. `phase4/m2/regdump.c` dibangun
+  (`./scripts/build_m2.sh regdump`), belum dijalankan.
