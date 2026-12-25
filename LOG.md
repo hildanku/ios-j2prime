@@ -200,3 +200,6 @@ Format: tanggal - fase - perintah/aksi - hasil. Tandai **[observasi]** atau
   tertentu. Alamat shim 0x40004000 = kernel_addr boot.img stok HP ini; ATF terbukti
   ada (atf-reserved-memory, PSCI v0.1). Framebuffer LK: 0x7f900000 (7 MiB).
   Belum diuji di HP. Detail: `phase3/AARCH64.md`.
+- **Keputusan user: jalur B (arm64, xnu-4903 + userland iPhone 5s iOS 12.5.x).**
+  Rencana bring-up di `phase4/PLAN.md` (M0-M6). Langkah berikutnya: M0 verifikasi
+  kernelcache (hanya baca), lalu M1 hello AArch64 (menulis `boot`, perlu izin).
