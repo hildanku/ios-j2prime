@@ -100,6 +100,10 @@ Diperbarui 2026-12-25 (akhir sesi 3). Bahasa kerja dengan user: **Indonesia**. L
   Pemakai: AES (tcp tfo), SHA1/SHA2/MD5/HMAC (libkern/crypto, code signing, exec), ccrng. Opsi: (A) bangun corecrypto portabel (apple-oss-distributions/corecrypto, CC_USE_ASM=0, ccaes_ltc/ccsha compact)
   ke dalam kernel + daftar tabel `crypto_functions` + cckprng asli (menggantikan PRNG sementara patch 0800); (B) tulis shim minimal sendiri (AES-CBC/ECB, SHA1/256, MD5, HMAC) - lebih cepat tetapi rawan salah.
   Selain itu masih perlu: libpthread/kern asli (psynch/bsdthread) sebelum launchd.
+- **2026-12-26 TEMUAN (opsi A diblokir)**: user memilih A, tetapi (observasi) (1) `apple-oss-distributions/corecrypto` TIDAK ADA (404) dan `corecrypto` tidak ada di release.json macos-10146;
+  (2) satu-satunya sumber resmi `apple/corecrypto` (main, 2026) berlisensi "CORECRYPTO INTERNAL USE LICENSE": 90 hari, internal, hanya untuk memverifikasi keamanan, DILARANG redistribusi/penggunaan lain
+  -> tidak boleh dipakai membangun kernel; (3) API 2026 tak cocok dengan header 2018 di EXTERNAL_HEADERS. Belum ada kode/CI yang dijalankan untuk opsi A. Menunggu keputusan user.
+  Yang SUDAH ada di pohon xnu (APSL): osfmk/corecrypto/{ccsha1,ccsha2(256),ccdigest,cchmac,ccn,ccdbrg(nisthmac),cc}.
 - Catatan alat: alamat keras (hbreak) di skrip gdb HARUS dari kernel yang sedang diuji; kernel berbeda = alamat berbeda (sempat membuang waktu).
   Setelah `read_random` kemungkinan ada masalah berikutnya (vm_set_restrictions, bsd_init, ...): ulangi siklus gdb/QEMU.
 - Teknik debug yang berhasil: gdb `hbreak` di `assert_wait` (0x...ea790) mencetak event + rantai fp; `monitor pmemsave 0x43fce000 65536 "file"` dari gdb menyimpan konsol ramoops
