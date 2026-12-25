@@ -316,3 +316,14 @@ Format: tanggal - fase - perintah/aksi - hasil. Tandai **[observasi]** atau
   muncul, adb `recovery`, root, `boot` = /dev/block/mmcblk0p14. Penyebab "tidak muncul" sebelumnya
   tetap belum pasti (charger mode vs image M3); belum diuji ulang.
 - Berikutnya: dd `boot_m3_main.img` (sha256 fdbab24f...) dari TWRP, setelah izin user, lalu baca log.
+
+## 2026-12-25 (M3 langkah 1 TERBUKTI di HP)
+- **[observasi]** Image `boot_m3_main.img` (sha256 fdbab24f...) di-dd dari TWRP ke mmcblk0p14, baca-balik md5
+  cocok. Setelah `adb reboot`, HP keluar sendiri ke TWRP (~40 dtk): perbaikan "tanpa counter, WDT keras" bekerja.
+- **[observasi]** last_kmsg: "counter BEKU" (CNTPCT beku di tahap ini: dugaan sebelumnya terkonfirmasi untuk
+  pembacaan ini), CMD13 R1=0x900 (tran), MSDC_CFG=0x02000299, 16/16 sektor err=0, first_err=0.
+  Hash FNV LBA0-15 SAMA PERSIS dengan `phase4/m3/expected_lba0_15.txt` (dari backup). LBA1 = "EFI PART".
+  => Pembaca eMMC PIO polling kita membaca data benar. Penyebab tidak muncul di adb sebelumnya = kemungkinan
+  besar charger mode (USB dicolok saat menyalakan) karena image kini jalan normal; belum 100% pasti.
+- Berikutnya (M3 langkah 2): baca banyak sektor (loop CMD17 / CMD18), ukur kecepatan (tanpa CNTPCT: ukur lewat
+  jumlah iterasi atau waktu dinding dari hasil WDT), lalu keputusan lokasi image XNU/ADT/ramdisk di eMMC.
