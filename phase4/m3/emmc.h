@@ -91,4 +91,49 @@ static int emmc_read1(u32 lba, u32 *buf)
 	return 0;
 }
 static u32 fnv_words(const u32 *w, u32 n) { u32 h = 2166136261u; for (u32 i = 0; i < n; i++) { h ^= w[i]; h *= 16777619u; } return h; }
+
+// --- M3 langkah 2: baca banyak sektor, hash mengalir (tanpa buffer besar) ---
+#define CMD18_RAW CMD_RAW(18, 1, 2, 0, 512, 1)	/* R1, multi block read, auto CMD12 */
+#define FNV_INIT 2166136261u
+// Baca nsec sektor mulai lba (multi=0: CMD17 per sektor; multi=1: satu CMD18), hash FNV
+// kata-32 berlanjut di *h. wdt_kick tiap ~64 sektor (loop dibatasi iterasi, bukan counter).
+// 0 = ok; negatif/positif = kode galat seperti emmc_read1.
+static int emmc_rd(u32 lba, u32 nsec, int multi, u32 *h)
+{
+	u32 hh = *h;
+	if (!multi) {
+		for (u32 i = 0; i < nsec; i++) {
+			u32 w[128];
+			int e = emmc_read1(lba + i, w);
+			if (e) return e;
+			for (int k = 0; k < 128; k++) { hh ^= w[k]; hh *= 16777619u; }
+			if (!((i + 1) & 63)) wdt_kick();
+		}
+		*h = hh; return 0;
+	}
+	mw(MSDC_CFG, mr(MSDC_CFG) | (1u << 3));
+	mw(MSDC_FIFOCS, mr(MSDC_FIFOCS) | FIFO_CLR);
+	u32 g = SPIN_SHORT;
+	while (mr(MSDC_FIFOCS) & FIFO_CLR) if (!--g) break;
+	mw(SDC_BLK_NUM, nsec);
+	u32 resp;
+	int e = emmc_cmd(CMD18_RAW, lba, &resp);
+	if (e) return e;
+	u32 total = nsec * 128, n = 0; g = SPIN_DATA;
+	while (n < total) {
+		u32 st = mr(MSDC_INT);
+		if (st & INT_DATCRC) { mw(MSDC_INT, st); return -5; }
+		if (st & INT_DATTMO) { mw(MSDC_INT, st); return -110; }
+		u32 c = mr(MSDC_FIFOCS) & 0xff, got = 0;
+		while (c >= 4 && n < total) { u32 w = mr(MSDC_RXDATA); hh ^= w; hh *= 16777619u; n++; c -= 4; got++; }
+		if (got) { g = SPIN_DATA; if (!(n & 0x3fff)) wdt_kick(); }
+		else if (!--g) return -2;
+	}
+	g = SPIN_SHORT;
+	while (!(mr(MSDC_INT) & INT_XFER)) if (!--g) break;
+	g = SPIN_BUSY;
+	while (mr(SDC_STS) & STS_SDCBUSY) if (!--g) return 1;
+	mw(MSDC_INT, 0xffffffffu);
+	*h = hh; return 0;
+}
 #endif
