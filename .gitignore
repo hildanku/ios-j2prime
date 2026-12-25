@@ -1,0 +1,13 @@
+# dump perangkat, backup partisi, firmware, artefak Apple
+dumps/
+backups/
+firmware/
+kernel-src/
+*.img
+*.bin
+*.tar
+*.tar.md5
+*.zip
+*.ipsw
+*.dmg
+*.pcap
