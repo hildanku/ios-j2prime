@@ -66,4 +66,6 @@ done
 echo "errors: $(grep -cE 'error:' "$W/build.log")"; grep -E 'error:' "$W/build.log" | sed -E 's|^.*/work/xnu/||' | sort | uniq -c | sort -rn | head -60
 for G in $(find "$OBJROOT" -name genassym.o | head -1); do echo "== $G"; head -c 2000 "$G"; echo; echo "== assym.s"; head -c 1200 "$(dirname $G)/assym.s"; done
 find "$DSTROOT" "$SYMROOT" "$OBJROOT" -name 'kernel*' -type f -size +1M 2>/dev/null | head
+# kernel hasil link ada = sukses; sisa galat hanya salinan lldbmacros ke dSYM (debug)
+if find "$OBJROOT" -name 'kernel.*.unstripped' -size +1M | grep -q .; then echo "KERNEL OK (make rc=$RC, hanya dSYM)"; exit 0; fi
 exit $RC

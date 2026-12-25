@@ -383,3 +383,20 @@ Format: tanggal - fase - perintah/aksi - hasil. Tandai **[observasi]** atau
 - Izin user: unduh `DeviceTree.n51ap.im4p` (103.685 B) dari IPSW 12.5.8 via range request. Tidak terenkripsi;
   /product lengkap dipakai. Tak ada tulis ke HP pada M4.
 - Berikutnya: loader isi boot_args (rev 2) + muat kernel/ADT; M5 patch xnu-4903 (AIC->GICv2, timer, A53).
+
+## 2026-12-25 (M5a: xnu-4903.270.47 BCM2837 DIBANGUN di CI)
+- Repo di-push ke `svega-labs/ios-j2prime` (private) atas izin user. Workflow `.github/workflows/xnu4903.yml` +
+  `ci/xnu4903/build.sh` (+ `ci/xnu4903/patches/`), runner `macos-15` (macos-14 tidak didukung, macos-13 antre >9 mnt).
+- **[observasi]** Run 51769767984 (macos-15, Xcode 16, SDK 15.0, KERNEL_CONFIG=RELEASE, MACHINE_CONFIG=BCM2837):
+  menghasilkan `kernel.release.bcm2837.unstripped` = **Mach-O 64-bit arm64 executable** (8,1 MB; xnu-4903.270.47
+  dikompilasi untuk Cortex-A53/Raspberry Pi 3 tanpa patch HP). Entry (LC_UNIXTHREAD) pc=0xfffffff007098098,
+  __TEXT 0xfffffff007004000, __TEXT_EXEC 0xfffffff007094000, `_arm_init` 0xfffffff00719c79c.
+- Perbaikan yang dibutuhkan (semua di ci/xnu4903): `ARCH_STRING_FOR_CURRENT_MACHINE_CONFIG=arm64` (xnu memanggil
+  alat internal embedded_device_map), `WERROR=` (clang baru), `RELEASE` (CTF mati untuk ARM; ctf* tak ada di Xcode),
+  patch `CORE_NCTRS`, `assym.s` via awk (clang baru mencetak `.byte N` untuk nilai 1 karakter dan label/direktif
+  di baris terpisah), header firehose dari libdispatch + `#if OS_FIREHOSE_SPI`->`#if 1`, `MT_CORE_NFIXED` bawaan,
+  `makekdebugevents.py` Python 2 -> 3, `availability.pl` dari AvailabilityVersions, header libplatform.
+- `libfirehose_kernel` asli GAGAL dikompilasi (libdispatch 2018 vs Xcode 16); diganti stub otomatis dari simbol
+  Undefined (os_log kernel mati; 24 simbol termasuk `_Block_*`, `_NSConcrete*Block`). Sisa galat make = salinan
+  lldbmacros ke dSYM saja. Artefak lokal: `kernel-src/built/bcm2837.unstripped` (gitignored).
+- Berikutnya: board config `MT6737T` (salin pola BCM2837), loader memuat Mach-O ini (segmen dari load command), uji QEMU.
