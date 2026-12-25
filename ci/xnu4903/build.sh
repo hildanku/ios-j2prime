@@ -22,7 +22,9 @@ fi
 # os/firehose_*_private.h (libkern/os/log.c, OSKext.cpp, subr_log.c) datang dari libdispatch, bukan dari SDK publik
 LD_TAG=$(tag libdispatch); echo "libdispatch tag: $LD_TAG"
 [ -d libdispatch ] || git clone -q --depth 1 --branch "$LD_TAG" https://github.com/apple-oss-distributions/libdispatch.git libdispatch
-FAKE=$W/fakeroot/usr/local/include/kernel; mkdir -p "$FAKE/os"; cp libdispatch/os/*.h "$FAKE/os/"; ls "$FAKE/os" | head -20
+FAKE=$W/fakeroot/usr/local/include/kernel; mkdir -p "$FAKE/os"; cp libdispatch/os/*.h "$FAKE/os/"
+# libdispatch compile dengan -DOS_FIREHOSE_SPI=1; xnu tidak, sehingga isi header (deklarasi untuk kernel) terbuang
+sed -i.bak "s/^#if OS_FIREHOSE_SPI\$/#if 1/" "$FAKE"/os/firehose*_private.h; grep -n "^#if 1" "$FAKE"/os/firehose*_private.h
 OBJROOT=$W/build/xnu.obj SYMROOT=$W/build/xnu.sym DSTROOT=$W/build/xnu.dst; mkdir -p "$OBJROOT" "$SYMROOT" "$DSTROOT"
 COMMON=(SDKROOT=macosx ARCH_CONFIGS=ARM64 KERNEL_CONFIGS="$KERNEL_CONFIG" MACHINE_CONFIGS="$MACHINE_CONFIG" \
         OBJROOT="$OBJROOT" SYMROOT="$SYMROOT" DSTROOT="$DSTROOT" RC_DARWIN_KERNEL_VERSION=18.7.0 \
