@@ -462,3 +462,18 @@ Format: tanggal - fase - perintah/aksi - hasil. Tandai **[observasi]** atau
   ...RELEASE_ARM64_MT6737T. HASIL IDENTIK dengan QEMU cortex-a53. Penyebab "diam" (LSE) terbukti benar dan sudah diperbaiki.
 - Berikutnya (M5c): platform expert minimal (subclass IODTPlatformExpert + personality di iokit/KernelConfigTables.cpp, skor > 0),
   build CI, uji QEMU dulu lalu HP. Lalu root device / launchd (M6).
+
+## 2026-12-25 (sesi 3: platform expert J2PlatformExpert jalan di QEMU dan HP)
+- Patch `0200-j2-platform-expert.patch` (subclass IODTPlatformExpert, personality IONameMatch=N51AP skor 1000 di KernelConfigTables.cpp)
+  + MT6737T tanpa `no_printf_str/no_kprintf_str` (RELEASE membuang string kprintf). CI run 51783053676 sukses
+  (`kernel-src/built/mt6737t_pe.unstripped`).
+- **[observasi]** QEMU cortex-a53: tidak ada panic, 0 exception; konsol: kprintf initialized, GIC/timer ditemukan di ADT, scheduler,
+  `J2PlatformExpert::start provider=N51AP` + `start OK`; lalu diam (70 dtk). **[dugaan]** QEMU tak mengirim tick: GIC virt beda alamat
+  dari HP, jadi timer tidak pernah menembak dan penantian (IORTC 30 dtk) tak berakhir. QEMU tak bisa menguji lebih jauh dari titik ini.
+- Riset sub agent: `phase4/M6-DESIGN.md` (xnu publik TANPA bsd/hfs & IOStorageFamily; rekomendasi: ramdisk `rd=md0` + mockfs dulu,
+  lalu port HFS, lalu driver MSDC; IORTC dibutuhkan agar IOKitInitializeTime tidak menunggu 30 dtk).
+- Izin user "Ya, tulis & reboot": `pack_pe.bin` (8.693.248 B, md5 a55a3be0..., sha256 999b3998...) ke awal cache p27, baca-balik cocok
+  (catatan: count harus ceil(N/4096)=2123, pembacaan pertama dengan 2122 salah hitung), reboot, TWRP kembali sendiri.
+- **[observasi]** last_kmsg HP IDENTIK dengan QEMU sampai `J2PlatformExpert: start OK`. Setelah itu tak ada log (WDT 28 dtk
+  memotong sebelum penantian IORTC 30 dtk habis; tidak diketahui apakah timer/GIC HP menembak). Tidak ada panic.
+- CI run 51785571870: menambah `publishResource("IORTC")` di J2PlatformExpert. Berikutnya: uji QEMU, tulis ke HP (izin), lihat log lanjut.
