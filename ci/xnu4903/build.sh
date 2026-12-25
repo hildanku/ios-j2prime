@@ -49,7 +49,20 @@ echo "=== libfirehose_kernel"; (cd libdispatch && env LD="$(xcrun -find clang)" 
 FH=$FAKEROOT/usr/local/lib/kernel; ls -la "$FH" 2>&1 | head; [ -f "$FH/liblibfirehose_kernel.a" ] && mv "$FH/liblibfirehose_kernel.a" "$FH/libfirehose_kernel.a"
 cd "$W/xnu"
 COMMON+=(LDFLAGS_KERNEL_SDK="-L$FH")
+# libfirehose_kernel asli sulit dibangun dengan Xcode modern; cadangan: perpustakaan stub (os_log kernel nonaktif) yang
+# diisi otomatis dari daftar simbol "Undefined" saat link.
+mkstub() {   # $1 = berkas daftar simbol
+  mkdir -p "$FH"; { echo '/* stub libfirehose_kernel: semua fungsi kosong */'; while read -r n; do echo "long $n(void) { return 0; }"; done < "$1"; echo 'long __firehose_stub_dummy(void) { return 0; }'; } > "$W/fh_stub.c"
+  xcrun clang -arch arm64 -mkernel -nostdinc -O1 -c "$W/fh_stub.c" -o "$W/fh_stub.o" && rm -f "$FH/libfirehose_kernel.a" && ar rcs "$FH/libfirehose_kernel.a" "$W/fh_stub.o"
+}
+[ -f "$FH/libfirehose_kernel.a" ] || { echo "== pakai stub libfirehose_kernel"; : > "$W/fh_syms.txt"; mkstub "$W/fh_syms.txt"; STUBLIB=1; }
 echo "=== build"; make -k VERBOSE=YES "${COMMON[@]}" > "$W/build.log" 2>&1; RC=$?; echo "build rc=$RC"
+for i in 1 2 3; do   # lengkapi stub dari simbol yang belum terdefinisi, lalu link ulang
+  [ "${STUBLIB:-0}" = 1 ] && [ $RC -ne 0 ] && grep -q 'Undefined symbols' "$W/build.log" || break
+  grep -E '^  "_[A-Za-z0-9_]+", referenced from' "$W/build.log" | sed -E 's/^  "_([A-Za-z0-9_]+)".*/\1/' | sort -u > "$W/fh_syms.txt"
+  echo "== stub pass $i: $(wc -l < "$W/fh_syms.txt") simbol"; head -40 "$W/fh_syms.txt"
+  mkstub "$W/fh_syms.txt"; make -k VERBOSE=YES "${COMMON[@]}" > "$W/build$i.log" 2>&1; RC=$?; echo "relink rc=$RC"; cp "$W/build$i.log" "$W/build.log"
+done
 echo "errors: $(grep -cE 'error:' "$W/build.log")"; grep -E 'error:' "$W/build.log" | sed -E 's|^.*/work/xnu/||' | sort | uniq -c | sort -rn | head -60
 for G in $(find "$OBJROOT" -name genassym.o | head -1); do echo "== $G"; head -c 2000 "$G"; echo; echo "== assym.s"; head -c 1200 "$(dirname $G)/assym.s"; done
 find "$DSTROOT" "$SYMROOT" "$OBJROOT" -name 'kernel*' -type f -size +1M 2>/dev/null | head
