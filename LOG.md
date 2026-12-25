@@ -221,3 +221,12 @@ Format: tanggal - fase - perintah/aksi - hasil. Tandai **[observasi]** atau
 - **[observasi]** M1: `boot_m1.img` (sha256 28de5502...) di-flash ke `boot` dengan
   `heimdall flash --boot ... --no-reboot` -> "boot upload successful". TWRP di
   `boot` tergantikan. Hasil layar: menunggu laporan user.
+
+## 2026-12-25 (M1b dibangun, belum di-flash)
+- **[observasi]** M1 (layar saja) dua kali layar hitam, tidak informatif -> M1b:
+  log ke ramoops + reset warm (TOPRGU 0x10212000 dari DT) + chainload zImage
+  TWRP. Kernel ini punya dua zona console, cprz di 0x43fce000. Image
+  `phase4/m1b/out/boot_m1b.img` 14.839.824 B; verifikasi lengkap di
+  `phase4/M1b-DESIGN.md`. Kesalahan saya: sempat menulis berkas ke
+  `ios-project-j2/phase4/m1b` (repo induk); disalin ke folder proyek, folder
+  salah di repo induk harus dihapus user (hapus diblokir pemeriksa keamanan).
