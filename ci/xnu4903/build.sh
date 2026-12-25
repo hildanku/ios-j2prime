@@ -12,6 +12,9 @@ XNU_TAG=$(tag xnu); echo "xnu tag: $XNU_TAG"
 [ -d xnu ] || git clone -q --depth 1 --branch "$XNU_TAG" https://github.com/apple-oss-distributions/xnu.git xnu
 SDK=$(xcrun --sdk macosx --show-sdk-path); echo "SDK=$SDK"; xcodebuild -version; sw_vers
 for t in mig migcom ctfconvert ctfmerge ctfdump; do printf '%s -> ' "$t"; xcrun --sdk macosx -find "$t" 2>&1 | head -1; done
+export FAKEROOT=$W/fakeroot; mkdir -p "$FAKEROOT/usr/local/libexec"
+[ -d AvailabilityVersions ] || git clone -q --depth 1 --branch "$(tag AvailabilityVersions)" https://github.com/apple-oss-distributions/AvailabilityVersions.git AvailabilityVersions
+install -m 755 AvailabilityVersions/availability.pl "$FAKEROOT/usr/local/libexec/availability.pl"
 # patch kita (bila ada): skrip *.sh dijalankan dalam xnu/, *.patch dengan git apply, urut nama
 if [ -d "$ROOT/ci/xnu4903/patches" ]; then
   for f in "$ROOT"/ci/xnu4903/patches/*; do   # *.sh dijalankan dalam xnu/, *.patch via git apply
@@ -30,7 +33,6 @@ COMMON=(SDKROOT=macosx ARCH_CONFIGS=ARM64 KERNEL_CONFIGS="$KERNEL_CONFIG" MACHIN
         OBJROOT="$OBJROOT" SYMROOT="$SYMROOT" DSTROOT="$DSTROOT" RC_DARWIN_KERNEL_VERSION=18.7.0 \
         ARCH_STRING_FOR_CURRENT_MACHINE_CONFIG=arm64 WERROR= INCFLAGS_SDK="-I$FAKE -I$SDK/usr/local/include/kernel")   # tanpa ini xnu memanggil embedded_device_map (alat internal Apple) -> '-arch ' kosong
 cd xnu
-FAKEROOT=$W/fakeroot
 # 1) header xnu -> fakeroot (Kernel.framework/PrivateHeaders): dibutuhkan libfirehose_kernel
 HDR_ARGS=("${COMMON[@]/DSTROOT=*/DSTROOT=$FAKEROOT}")
 echo "=== installhdrs"; make installhdrs "${HDR_ARGS[@]}" > "$W/installhdrs.log" 2>&1; echo "installhdrs rc=$?"; grep -E 'Error [0-9]|error:' "$W/installhdrs.log" | grep -vE 'xcrun|ctf' | head -5
@@ -39,6 +41,8 @@ cd "$W"
 [ -d libplatform ] || git clone -q --depth 1 --branch "$(tag libplatform)" https://github.com/apple-oss-distributions/libplatform.git libplatform
 mkdir -p "$FAKEROOT/usr/local/include"; cp -R libplatform/include/. "$FAKEROOT/usr/local/include/"; cp -R libplatform/private/. "$FAKEROOT/usr/local/include/"
 XC=libdispatch/xcodeconfig/libfirehose_kernel.xcconfig
+# xcconfig libdispatch meng-include file internal Apple (BSD.xcconfig, PlatformSupport.xcconfig): jadikan opsional
+sed -i.bak 's|^#include "<DEVELOPER_DIR>|#include? "<DEVELOPER_DIR>|' libdispatch/xcodeconfig/*.xcconfig
 sed -i.bak 's|$(SDKROOT)/System/Library/Frameworks/Kernel.framework/PrivateHeaders|$(FAKEROOT_DIR)/System/Library/Frameworks/Kernel.framework/PrivateHeaders|g; s|$(SDKROOT)/usr/local/include|$(FAKEROOT_DIR)/usr/local/include|g' "$XC"
 echo "=== libfirehose_kernel"; (cd libdispatch && env LD="$(xcrun -find clang)" LDPLUSPLUS="$(xcrun -find clang++)" \
   xcodebuild install -target libfirehose_kernel -sdk macosx ARCHS=arm64 VALID_ARCHS=arm64 OBJROOT="$W/build/fh.obj" SYMROOT="$W/build/fh.sym" DSTROOT="$FAKEROOT" FAKEROOT_DIR="$FAKEROOT" > "$W/libfirehose.log" 2>&1; echo "libfirehose rc=$?"; tail -n 8 "$W/libfirehose.log")
