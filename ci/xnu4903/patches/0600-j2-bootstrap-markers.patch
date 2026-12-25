@@ -1,0 +1,60 @@
+--- a4/osfmk/kern/startup.c	2026-12-25 21:46:01.914485877 +0700
++++ b4/osfmk/kern/startup.c	2026-12-25 21:46:02.510509462 +0700
+@@ -606,7 +606,9 @@
+ 	// Reset interrupts masked timeout before we enable interrupts
+ 	ml_spin_debug_clear_self();
+ #endif
++	kprintf("kb: PE_init_iokit returned\n");
+ 	(void) spllo();         /* Allow interruptions */
++	kprintf("kb: spllo done\n");
+ 
+ #if (defined(__i386__) || defined(__x86_64__)) && NCOPY_WINDOWS > 0
+ 	/*
+@@ -623,8 +625,11 @@
+ 	 *	Initialize the shared region module.
+ 	 */
+ 	vm_shared_region_init();
++	kprintf("kb: vm_shared_region_init done\n");
+ 	vm_commpage_init();
++	kprintf("kb: vm_commpage_init done\n");
+ 	vm_commpage_text_init();
++	kprintf("kb: vm_commpage_text_init done\n");
+ 
+ #if CONFIG_MACF
+ 	kernel_bootstrap_log("mac_policy_initmach");
+@@ -646,7 +651,9 @@
+ 	 * Must be done prior to lockdown so that we can free (and possibly relocate)
+ 	 * the static KVA mappings used for the jettisoned bootstrap segments.
+ 	 */
++	kprintf("kb: before OSKextRemoveKextBootstrap\n");
+ 	OSKextRemoveKextBootstrap();
++	kprintf("kb: OSKextRemoveKextBootstrap done\n");
+ #if defined(__arm__) || defined(__arm64__)
+ #if CONFIG_KERNEL_INTEGRITY
+ 	machine_lockdown_preflight();
+@@ -655,6 +662,7 @@
+ 	 *  Finalize protections on statically mapped pages now that comm page mapping is established.
+ 	 */
+ 	arm_vm_prot_finalize(PE_state.bootArgs);
++	kprintf("kb: arm_vm_prot_finalize done\n");
+ #endif
+ 
+ #if CONFIG_SCHED_SFI
+@@ -671,7 +679,9 @@
+ 	 * Note: at this stage we can use the cryptographically secure PRNG
+ 	 * rather than early_random().
+ 	 */
++	kprintf("kb: before read_random\n");
+ 	read_random(&vm_kernel_addrperm, sizeof(vm_kernel_addrperm));
++	kprintf("kb: read_random done\n");
+ 	vm_kernel_addrperm |= 1;
+ 	read_random(&buf_kernel_addrperm, sizeof(buf_kernel_addrperm));
+ 	buf_kernel_addrperm |= 1;
+@@ -681,6 +691,7 @@
+ 	read_random(&vm_kernel_addrhash_salt_ext, sizeof(vm_kernel_addrhash_salt_ext));
+ 
+ 	vm_set_restrictions();
++	kprintf("kb: vm_set_restrictions done, calling bsd_init\n");
+ 
+ 
+ #ifdef CONFIG_XNUPOST
