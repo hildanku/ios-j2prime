@@ -18,4 +18,11 @@
 #ifndef CONFIG_SEARCHFS
 #define CONFIG_SEARCHFS 1
 #endif
+/* KPI kext -> simbol internal kernel (di dalam kernel versi KPI tersembunyi) */
+#define ubc_create_upl(vp, off, sz, upl, pl, fl) ubc_create_upl_kernel((vp), (off), (sz), (upl), (pl), (fl), VM_KERN_MEMORY_FILE)
+#define sysctlbyname kernel_sysctlbyname
+#ifdef __cplusplus
+extern "C"
+#endif
+int kernel_sysctlbyname(const char *name, void *oldp, unsigned long *oldlenp, void *newp, unsigned long newlen);
 #endif

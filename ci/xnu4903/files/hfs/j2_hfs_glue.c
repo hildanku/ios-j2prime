@@ -20,6 +20,7 @@ extern struct vnodeopv_desc hfs_specop_opv_desc;
 extern struct vnodeopv_desc hfs_fifoop_opv_desc;
 extern struct vfsops hfs_vfsops;
 
+extern void hfs_converterinit(void);
 static vfstable_t j2_hfs_vfs_handle;
 
 #ifndef VFS_TBLVNOP_SECLUDE_RENAME

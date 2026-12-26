@@ -16,6 +16,7 @@ for f in $D/core/*.c; do [ "$(basename $f)" = j2_hfs_glue.c ] || sed -i.bak '1i\
 for f in $D/hfs_encodings/*.c; do sed -i.bak '1i\
 #include "../core/j2-hfs-config.h"
 ' "$f"; done
+sed -i.bak 's/vp->v_type == VDIR/vnode_vtype(vp) == VDIR/' $D/core/hfs_search.c   # struct vnode opak di luar BSD_KERNEL_PRIVATE
 find $D -name '*.bak' -delete
 { echo; echo "# HFS built-in (ios-j2prime patch 1300)"; for f in $D/core/*.c $D/hfs_encodings/*.c; do printf '%s\tstandard\n' "$f"; done; } >> bsd/conf/files
 # daftarkan HFS tepat setelah vfsinit()
