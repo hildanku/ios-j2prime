@@ -120,10 +120,17 @@ Diperbarui 2026-12-25 (akhir sesi 3). Bahasa kerja dengan user: **Indonesia**. L
   - HFS: patch `1300-j2-hfs.sh` (hfs-407.1.3 APSL -> bsd/hfs/, glue `files/hfs/j2_hfs_glue.c`, `vfs_fsadd` setelah vfsinit). Run 51866983734 gagal 5 error kompilasi (sudah diperbaiki); run 51868059241 sukses build
     tetapi di QEMU macet di `sysctl_register_oid` setelah vfsinit [observasi: PC di _sysctl_register_oid+236]. DUGAAN (belum diverifikasi): `hfs_sysctl_register()` mendaftarkan ulang oid yang sudah auto-register -> daftar melingkar.
     Perbaikan: tidak memanggil hfs_sysctl_register() (commit terbaru). Run CI 51869795527 SEDANG BERJALAN (kernel: artefak `kernel-MT6737T`).
-  - LANGKAH BERIKUTNYA: unduh artefak run 51869795527 -> `kernel-src/built/mt6737t_hfs2.unstripped`; `python3 scripts/qemu-j2.py <kernel> --secs 60 --ramdisk kernel-src/built/root-hfs.img`; baca `console.txt`.
-    Harapan: `hfs: registered (built-in)`, mount root md0, lalu exec /sbin/launchd; panic "initproc exited" dengan status 42 = userland jalan. Kemungkinan hambatan berikut: code signing/cs_enforcement
-    (boot-arg cs_enforcement_disable=1), HFS ioctl memdev, libpthread kernel stub, `/dev/console`.
-  - Driver blok sungguhan (virtio-blk / UFS) butuh IOStorageFamily (IOStorageFamily-218.260.1, APSL) dimasukkan juga: tahap setelah ramdisk berhasil.
+  - **HASIL AKHIR 2026-12-26 [observasi QEMU, run CI 51877475448, commit patch 1600]: USERLAND PERTAMA JALAN.** Konsol: `hfs: registered (built-in)`, `hfs: mounted j2root on device b(1, 0)`, `bsd_init: done`,
+    `load_init_program: attempting to load /sbin/launchd`, lalu `pid 1 exited -- (signal 0, exit 42)` / panic `initproc exited ... exit status 42` = binary Mach-O uji (task "launchd", 3 halaman, PC user 0x100001020) dieksekusi sampai exit(42).
+    Pesan write() ke fd 1 tidak terlihat di konsol (fd 1 mungkin belum terhubung ke console tty; BELUM diselidiki).
+    Kernel: `kernel-src/built/mt6737t_hfs6.unstripped`. Jalankan: `python3 scripts/qemu-j2.py kernel-src/built/mt6737t_hfs6.unstripped --secs 60 --ramdisk kernel-src/built/root-hfs.img`.
+  - Rantai perbaikan (semua patch di ci/xnu4903/patches/): 1300 HFS built-in; (hapus hfs_sysctl_register: hang sysctl_register_oid); 1400 `registerService()` pada J2PlatformExpert (IOSecureBSDRoot menunggu 30 dtk lalu NULL deref);
+    1500 izinkan executable STATIS (CONFIG_EMBEDDED menolaknya di non-DEBUG; diverifikasi gdb: parse_machfile -> LOAD_FAILURE); 1600 matikan enforcement code signing (build RELEASE memakai cabang SECURE_KERNEL: konstanta 1;
+    `!got_code_signatures && cs_process_global_enforcement()` -> LOAD_FAILURE). Patch taskgated lama DIBUANG: diagnosis awal salah (namespace 9 = OS_REASON_EXEC, bukan CODESIGNING; kode 1 = BAD_MACHO).
+    PELONGGARAN KEAMANAN SENGAJA (sementara): 1500 dan 1600; tinjau ulang bila ingin enforcement/AMFI.
+  - LANGKAH BERIKUTNYA: (a) lihat `write` ke console (/dev/console, fd 0-2 untuk init); (b) launchd/dyld/libSystem sungguhan: butuh dyld (dyld-655.1.1), libSystem/libpthread userland, dan root FS lengkap (bahan: IPSW iPhone6,1 12.5.8);
+    kernel butuh libpthread kernel (psynch/bsdthread; sekarang stub patch 1100); (c) PRNG sungguhan + AES constant-time; (d) driver blok (virtio-blk dulu di QEMU, lalu UFS MT6737T) butuh IOStorageFamily-218.260.1 (APSL) di dalam kernel;
+    (e) uji di HP hanya dengan izin eksplisit user (penulisan `cache`/`userdata` destruktif).
 - Kesalahan proses (dicatat): loop tunggu `until ... ! pgrep -f "..."` tidak pernah selesai karena pgrep -f cocok dengan baris perintah loop sendiri; QEMU basi 4,5 jam ikut dimatikan. Jangan pakai `pgrep -f` dari dalam loop tunggu.
 - Catatan alat: alamat keras (hbreak) di skrip gdb HARUS dari kernel yang sedang diuji; kernel berbeda = alamat berbeda (sempat membuang waktu).
   Setelah `read_random` kemungkinan ada masalah berikutnya (vm_set_restrictions, bsd_init, ...): ulangi siklus gdb/QEMU.
