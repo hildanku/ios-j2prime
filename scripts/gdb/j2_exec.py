@@ -11,7 +11,7 @@ def cstr(a):
     if not b: return None
     s=b.split(b'\0')[0]
     return s.decode('latin1') if len(s)>3 and all(32<=c<127 for c in s) else None
-while n<14:
+while n<45:
     gdb.execute("continue")
     x0=int(gdb.parse_and_eval("$x0"))&(2**64-1)
     b=rd(x0,0x200)
@@ -22,5 +22,5 @@ while n<14:
             if q>>36==0xfffffff or (q>>40)==0xff:
                 s=cstr(q)
                 if s: out.append((i,s))
-    print("EXEC", out[:8], flush=True)
+    print("EXEC", out[:2], flush=True)
     n+=1
