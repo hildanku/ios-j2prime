@@ -8,6 +8,7 @@ TAG=libpthread-330.250.2
 S=../libpthread-src/kern; D=bsd/pthread/lp
 rm -rf $D; mkdir -p $D
 cp $S/*.h $D/
+sed -i.bak 's|#include "kern/|#include "|' $D/*.h; rm -f $D/*.bak   # kern_internal.h memakai "kern/xxx.h" (relatif ke akar libpthread)
 cp $S/kern_init.c $D/j2lp_init.c; cp $S/kern_support.c $D/j2lp_support.c; cp $S/kern_synch.c $D/j2lp_synch.c
 # kext -> built-in: ganti pthread_start (kmod) dengan j2_pthread_start(void); buang pthread_stop
 python3 - <<'PY'
