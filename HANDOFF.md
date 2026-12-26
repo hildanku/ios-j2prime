@@ -16,6 +16,10 @@ ia lolos semua gerbang code signing (via pelonggaran sengaja) dan menjalankan bo
 3. Dengan `/dev/vd0 / hfs rw,noauto 0 0` (root-full3.img) semua boot task lolos; launchd menjalankan pid 2..9 dan pid 9 menunggu (kevent) sampai 240 dtk, tanpa panic [observasi]. Proses pid 9 belum diidentifikasi (ramoops terpotong).
 Langkah berikut: identifikasi pid 9 / daemon berikutnya; tambah `/Library/Filesystems/hfs.fs` bila ingin `mount -uw /`. Image: `~/ipsw-j2-iphone6-1/root-full3.img`. Tidak ada git push, HP tak disentuh.
 
+**Sesi 6 (lanjutan):** pid 9 = `/usr/libexec/keybagd --init` (boot task `keybag`) [observasi, `scripts/gdb/j2_exec.py`: hbreak di `exec_mach_imgact`, cari `executable_path=` di sekitar `imgp`; alamat dikodekan keras untuk build 51935301199;
+`x0` dari gdb bertanda, perlu `& (2**64-1)`]. Urutan exec: launchd, fsck, init_data_protection, mobile_obliterator, fsck, cc_fips_test, mount, keybagd. Ia menunggu (kevent) tanpa akhir [observasi].
+Dugaan: keybagd menunggu layanan IOKit `AppleKeyStore` (kernel kita tak punya IOKit userclient itu) [dugaan]. Pilihan: (a) kernel: stub AppleKeyStore; (b) root: ganti keybagd dengan Mach-O arm64 mini yang `exit(0)` (perlu toolchain/binari kecil); (c) patch string plist Boot di launchd. Menunggu keputusan user.
+
 **PENTING (instruksi user saat sesi ditutup): JANGAN `git push`.** Commit dokumentasi sesi ini hanya LOKAL. Remote kerja: `j2` (`hildanku/ios-j2prime`, kini PUBLIK; CI memakai `gh ... -R hildanku/ios-j2prime`
 karena `gh` default ke `origin`=svega-labs). Tanyakan user sebelum push berikutnya.
 
