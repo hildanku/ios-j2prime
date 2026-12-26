@@ -150,6 +150,14 @@ s = s.replace('FALSE, THREAD_UNINT, NULL, 0)', 'FALSE, VM_KERN_MEMORY_NONE, THRE
 s = '#include <mach/vm_statistics.h>\n#ifndef VM_MAKE_TAG\n#define VM_MAKE_TAG(tag) ((tag) << 24)\n#endif\n' + s
 open(p, 'w').write(s)
 PY
+
+# urutan include: file kext mengandalkan header SDK yang menarik proc_t/thread_t lebih dulu; di pohon xnu perlu eksplisit
+python3 - <<'PY'
+for f in ('j2lp_init', 'j2lp_support', 'j2lp_synch'):
+    p = 'bsd/pthread/lp/%s.c' % f
+    s = open(p).read()
+    open(p, 'w').write('#include <sys/param.h>\n#include <mach/mach_types.h>\n#include <kern/kern_types.h>\n#include <sys/proc_internal.h>\n' + s)
+PY
 for f in j2lp_init j2lp_support j2lp_synch; do printf 'bsd/pthread/lp/%s.c\tstandard\n' $f >> bsd/conf/files; done
 for f in j2lp_init j2lp_support j2lp_synch; do printf '%s.o_CFLAGS_ADD\t+= -Wno-unused-parameter -Wno-missing-prototypes -Wno-error\n' $f >> bsd/conf/Makefile.template; done
 # pthread_init(): daftarkan libpthread asli sebagai ganti tabel stub
