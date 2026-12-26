@@ -146,6 +146,20 @@ b_new = """#elif defined(__arm64__)
 #endif
 """
 s = s.replace(a, a_new, 1).replace(b, b_new, 1)
+# mach_vm_map/mach_vm_allocate di kernel arm64 hanyalah STUB (mov x0,#0; ret) -> stack thread workqueue tak pernah teralokasi
+# (terdiagnosis lewat gdb). Pakai varian *_kernel milik xnu-4903 (tag dilewatkan terpisah).
+m1 = """mach_vm_map(vmap, &stackaddr, th_allocsize, page_size - 1,
+			VM_MAKE_TAG(VM_MEMORY_STACK) | VM_FLAGS_ANYWHERE, NULL, 0, FALSE,
+			VM_PROT_DEFAULT, VM_PROT_ALL, VM_INHERIT_DEFAULT);"""
+n1 = """mach_vm_map_kernel(vmap, &stackaddr, th_allocsize, page_size - 1,
+			VM_FLAGS_ANYWHERE, VM_MAP_KERNEL_FLAGS_NONE, VM_MEMORY_STACK, NULL, 0, FALSE,
+			VM_PROT_DEFAULT, VM_PROT_ALL, VM_INHERIT_DEFAULT);"""
+m2 = """mach_vm_allocate(vmap, &stackaddr, th_allocsize,
+				VM_MAKE_TAG(VM_MEMORY_STACK) | VM_FLAGS_ANYWHERE);"""
+n2 = """mach_vm_allocate_kernel(vmap, &stackaddr, th_allocsize,
+				VM_FLAGS_ANYWHERE, VM_MEMORY_STACK);"""
+assert m1 in s and m2 in s, 'sumber mach_vm_map/allocate berubah'
+s = s.replace(m1, n1, 1).replace(m2, n2, 1)
 n = s.count('FALSE, THREAD_UNINT, NULL, 0)')
 assert n >= 1
 s = s.replace('FALSE, THREAD_UNINT, NULL, 0)', 'FALSE, VM_KERN_MEMORY_NONE, THREAD_UNINT, NULL, 0)')   # vm_fault() xnu-4903 punya argumen tag tambahan
