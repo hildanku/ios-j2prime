@@ -1,9 +1,10 @@
 # Jejak exec lengkap: path + argv (termasuk xpcproxy <label>). Offset image_params (xnu-4903, bsd/sys/imgact.h):
 #   ip_argc @0x4c (int), ip_startargv @0x58 (char*), ip_strings @0x70.
-# Alamat hbreak exec_mach_imgact dikodekan keras per kernel (vmd = 0xfffffff00741f000; cari ulang dgn scripts/kdis.py --sym).
+# hbreak di load_machfile (x0 = imgp; argv sudah diekstrak: exec_extract_strings dipanggil sebelum load_machfile, kern_exec.c:924 vs 977; di entry exec_mach_imgact argc masih 0).
+# Alamat dikodekan keras per kernel (vmd: load_machfile = 0xfffffff0074a2590; cari ulang dgn scripts/kdis.py --sym _load_machfile).
 import gdb
 gdb.execute("set pagination off")
-gdb.execute("hbreak *0xfffffff00741f000")
+gdb.execute("hbreak *0xfffffff0074a2590")
 inf = gdb.selected_inferior()
 def rd(a, l):
     try: return bytes(inf.read_memory(a, l))
