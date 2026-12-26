@@ -128,7 +128,8 @@ Diperbarui 2026-12-25 (akhir sesi 3). Bahasa kerja dengan user: **Indonesia**. L
     1500 izinkan executable STATIS (CONFIG_EMBEDDED menolaknya di non-DEBUG; diverifikasi gdb: parse_machfile -> LOAD_FAILURE); 1600 matikan enforcement code signing (build RELEASE memakai cabang SECURE_KERNEL: konstanta 1;
     `!got_code_signatures && cs_process_global_enforcement()` -> LOAD_FAILURE). Patch taskgated lama DIBUANG: diagnosis awal salah (namespace 9 = OS_REASON_EXEC, bukan CODESIGNING; kode 1 = BAD_MACHO).
     PELONGGARAN KEAMANAN SENGAJA (sementara): 1500 dan 1600; tinjau ulang bila ingin enforcement/AMFI.
-  - LANGKAH BERIKUTNYA: (a) lihat `write` ke console (/dev/console, fd 0-2 untuk init); (b) launchd/dyld/libSystem sungguhan: butuh dyld (dyld-655.1.1), libSystem/libpthread userland, dan root FS lengkap (bahan: IPSW iPhone6,1 12.5.8);
+  - [observasi 2026-12-26] (a) SELESAI: kernel tidak membuka fd 0-2 untuk init (launchd asli membukanya sendiri); init uji kini `open("/dev/console",O_RDWR)` lalu write. QEMU (kernel hfs6, rootfs run 51893252309): konsol menampilkan `j2 init: userland alive (static arm64 Mach-O)` lalu exit 42. Catatan: `gh` default ke remote origin (svega-labs) -> pakai `-R hildanku/ios-j2prime`.
+  - LANGKAH BERIKUTNYA: (b) launchd/dyld/libSystem sungguhan: butuh dyld (dyld-655.1.1), libSystem/libpthread userland, dan root FS lengkap (bahan: IPSW iPhone6,1 12.5.8);
     kernel butuh libpthread kernel (psynch/bsdthread; sekarang stub patch 1100); (c) PRNG sungguhan + AES constant-time; (d) driver blok (virtio-blk dulu di QEMU, lalu UFS MT6737T) butuh IOStorageFamily-218.260.1 (APSL) di dalam kernel;
     (e) uji di HP hanya dengan izin eksplisit user (penulisan `cache`/`userdata` destruktif).
 - Kesalahan proses (dicatat): loop tunggu `until ... ! pgrep -f "..."` tidak pernah selesai karena pgrep -f cocok dengan baris perintah loop sendiri; QEMU basi 4,5 jam ikut dimatikan. Jangan pakai `pgrep -f` dari dalam loop tunggu.
