@@ -1,0 +1,40 @@
+# Rantai patch xnu-4903.270.47 untuk MT6737T (ios-j2prime)
+
+Dijalankan berurutan oleh `ci/xnu4903/build.sh` dalam `xnu/` (`*.sh` dijalankan, `*.patch` lewat `git apply`). Hampir semua perubahan khusus port
+dijaga `#if defined(ARM64_BOARD_CONFIG_MT6737T)`. Kolom **Longgar** = pelonggaran keamanan SENGAJA untuk bring-up (harus dikaji ulang sebelum
+dipakai di luar eksperimen). Status per 2026-12-26.
+
+| patch | isi | longgar | catatan |
+|---|---|---|---|
+| 0001-0005 | lingkungan build (BCM2837 core, assym.awk, monotonic, kdebugevents py3, availability.pl) | - | cetakan: BCM2837 = Cortex-A53 |
+| 0100 | board MT6737T, GICv2, konsol ramoops, tbd_ops | - | `-mcpu=cortex-a53` (tanpa LSE) |
+| 0200 | platform expert J2 (`J2PlatformExpert`) | - | |
+| 0300 | offset GIC + serial | - | |
+| 0400 | GIC timer fisik (PPI 30) | - | belum diuji di HP |
+| 0500 / 0600 | log boot / penanda `kb:` | - | |
+| 0700 | `ml_init_max_cpus` | - | |
+| 0800 / 1000 | PRNG sementara (xoshiro) | **ya (lemah)** | HARUS diganti ccdrbg + entropi |
+| 0900 | `IOPlatformExpert::start` memanggil super sungguhan | - | makro `super`=IOService adalah akar masalah lama |
+| 1100 | tabel pthread stub | - | kini tak terpakai (digantikan 1800); fallback |
+| 1200 | crypto sendiri (MD5, SHA384/512, AES ECB/CBC, ccrng) | AES tidak constant-time | tes host 2036 vektor |
+| 1300 | HFS (hfs-407.1.3) built-in, tanpa IOKit | `hfs_sysctl_register` TIDAK dipanggil | dugaan akar: pendaftaran sysctl ganda (lihat 1800) |
+| 1400 | `registerService()` pada J2PlatformExpert | - | |
+| 1500 | izinkan Mach-O statis di RELEASE embedded | **ya** | |
+| 1600 | matikan enforcement code signing (`cs_*_enable=0`) | **ya** | |
+| 1700 | driver virtio-blk (`bsd/dev/j2_vblk.c`, bdevsw, `rd=vd0`, boot-arg `j2_vblk=1`) | - | hanya QEMU (MMIO 0x0a000000) |
+| 1800 | libpthread-330.250.2 `kern/` dibangun ke kernel (`bsd/pthread/lp/`) | - | cabang arm64 ditulis sendiri (di-review sub-agent: cocok dengan libpthread-454/486); `mach_vm_map/allocate` -> `*_kernel` (yang asli STUB); sysctl tidak didaftar dua kali |
+| 1900 | jawab `__mac_syscall("AMFI", 90)` di kernel (dyld policy) | **ya** | bit output 0..5 terverifikasi (dyld-655); tata letak argumen hasil pengamatan |
+| 2000 | semua proses = platform binary (`csproc_get_platform_binary`) | **ya** | |
+| 2100 | `csops(CS_OPS_IDENTITY)` tanpa cek CS_VALID | **ya** | mungkin redundan setelah 2200 |
+| 2200 | `cs_blob` dianggap `CS_VALID\|CS_SIGNED` bila hook MAC tak menolak | **ya** | hash halaman tetap dicek saat page-in |
+| 2300 | boot-arg `j2_systrace=1`: cetak `sys[pid] kode arg0 arg1` per syscall | - | diagnostik, tanpa efek bila boot-arg tak ada |
+
+## Pelajaran teknis (jangan diulang)
+- Di kernel arm64 `mach_vm_map` dan `mach_vm_allocate` adalah STUB (`mov x0,#0; ret`): panggilan lolos pura-pura sukses. Pakai `mach_vm_map_kernel` / `mach_vm_allocate_kernel`.
+  Stub serupa: `Block_*`, `firehose_*`.
+- `SYSCTL_*` di dalam kernel otomatis masuk linker set; memanggil `sysctl_register_oid` lagi membuat SLIST berputar (self-loop) dan `name2oid` berputar selamanya.
+- Header libpthread `kern/` memakai guard sama dengan header xnu (`_SYS_PTHREAD_INTERNAL_H_`, `_WORKQUEUE_INTERNAL_H_`): ganti guard, jangan biarkan terlewat diam-diam.
+- `kern/` libpthread publik hanya punya cabang x86 untuk `bsdthread_create` & `setup_wqthread`; arm64 harus ditulis sendiri.
+- iOS 12 dyld meminta `__mac_syscall("AMFI", 90, ...)`; nama policy `"AMFI"` (bukan `"AppleMobileFileIntegrity"`).
+- launchd (libxpc-1336.260.13) butuh: `xpcd_cache.dylib`, boot task platform binary, identitas code signing (`cs_identity_get` butuh `CS_SIGNED`).
+EOF

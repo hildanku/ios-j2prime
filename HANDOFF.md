@@ -1,10 +1,53 @@
 # HANDOFF - iOS di Samsung SM-G532G (J2 Prime / Grand Prime Plus)
 
-Diperbarui 2026-12-25 (akhir sesi 3). Bahasa kerja dengan user: **Indonesia**. Label: **[observasi]** = terukur/terbukti,
+Diperbarui 2026-12-26 (akhir sesi 5; lihat bagian 0 dulu). Bahasa kerja dengan user: **Indonesia**. Label: **[observasi]** = terukur/terbukti,
 **[dugaan]** = belum terbukti. Baca juga `LOG.md` (kronologi lengkap), `PLAN.md`, `phase4/PLAN.md`, `phase4/M4-DESIGN.md`,
 `phase4/M5-PLAN.md`, `phase2/FINDINGS.md`. Repo: `/home/svega/Documents/projects/code/ios-project-j2/ios-rnd-for-j2-prime`
 (repo git sendiri, bersarang di repo induk `ios-project-j2`; remote `j2` = `git@github.com:hildanku/ios-j2prime.git` (PRIVATE, akun GitHub Pro via Education, dipakai untuk CI sejak 2026-12-25);
 `origin` = lama `svega-labs/ios-j2prime` (kuota Actions habis). Push ke repo baru: `git push -u j2 main`. Branch `main`).
+
+## 0. RINGKASAN SESI 5 (2026-12-26) - BACA INI DULU
+**Status satu kalimat:** `launchd` ASLI iOS 12.5.8 (libxpc-1336.260.13) + dyld + libpthread kernel nyata berjalan di QEMU di atas kernel xnu-4903 kita;
+ia lolos semua gerbang code signing (via pelonggaran sengaja) dan menjalankan boot task `fsck` (pid 2), yang macet di `sysctlbyname` karena BUG SAYA (sysctl terdaftar dua kali). Perbaikan sudah di patch 1800, build CI belum diuji.
+
+**PENTING (instruksi user saat sesi ditutup): JANGAN `git push`.** Commit dokumentasi sesi ini hanya LOKAL. Remote kerja: `j2` (`hildanku/ios-j2prime`, kini PUBLIK; CI memakai `gh ... -R hildanku/ios-j2prime`
+karena `gh` default ke `origin`=svega-labs). Tanyakan user sebelum push berikutnya.
+
+**Hasil besar sesi ini (urut):** driver virtio-blk (patch 1700, `rd=vd0`) -> image root HFSX buatan sendiri (`scripts/mkhfsx_j2.py`, tanpa mount/sudo, divalidasi `7zz`) ->
+libpthread-330.250.2 kern/ dibangun ke kernel (1800) -> `launchd` + `dyld` jalan -> rantai gerbang: AMFI dyld policy (1900), xpcd_cache.dylib, platform binary (2000),
+identitas code signing (2100/2200) -> `fsck` boot task dijalankan. Detail patch & pelajaran: `ci/xnu4903/PATCHES.md`. Cara membangun root & menjalankan: `ROOTFS.md`. Skrip gdb: `scripts/gdb/README.md`.
+
+**Run CI penting (repo hildanku/ios-j2prime):** 51895888419 (virtio-blk OK) | 51904931693 (libpthread lolos build) | 51913937600 (launchd banner tampil) |
+51917748558 (platform binary) | 51920713039 (csops identity) | 51926868225 (CS_VALID: launchd lolos, fsck macet) | 51931579032 (systrace) |
+**51935301199 (perbaikan sysctl ganda; BELUM DIUJI: unduh `gh run download 51935301199 -R hildanku/ios-j2prime -n kernel-MT6737T`, jalankan di QEMU)**.
+
+**Artefak lokal (di luar git):** `~/ipsw-j2-iphone6-1/{iPhone...ipsw, x/, rootfs/, stage2/, root-full2.img}`, `~/tools-7zz/7zz`, kernel `kernel-src/built/mt6737t_*.unstripped`
+(terbaru: `mt6737t_tr` = systrace; SEBELUM perbaikan sysctl). Disk host sempit (~8 GB bebas).
+
+**Permintaan user yang berlaku:** (1) sertakan screenshot QEMU (`<out>/fb.png`, 540x960) tiap kali menjalankan QEMU dan tunjukkan ke user; catatan: layar hanya berisi log kernel awal
+(video console berhenti setelah `mig_table_max_displ`), output sesudahnya hanya di `console.txt` (ramoops). (2) Sub-agent boleh dipakai paralel (user menyetujui 2026-12-26).
+(3) Setiap penulisan ke HP tetap butuh izin eksplisit per langkah. HP TIDAK disentuh sama sekali di sesi 5.
+
+**Hasil sub-agent (2026-12-26):**
+- Review libpthread arm64/AMFI: register x0..x5/sp cocok dengan libpthread-454/486; bit AMFI 0..5 terverifikasi (dyld-655 `dyld.cpp:66-72`); RISIKO TERBUKA `PTHREAD_T_OFFSET`
+  (330.x publik=0; libpthread-454 arm64=12 KiB): bila libsystem_pthread iOS 12 arm64 memakai 12 KiB, `_pthread_wqthread` salah hitung `self` (belum teramati).
+- Draf driver eMMC baca-saja: `ci/xnu4903/files/draft_emmc/{j2_emmc.c,README.md}` (CMD17 PIO, jendela sektor via boot-arg, 11 asumsi bertanda `ASUMSI Ax`; BELUM terhubung ke build/diuji).
+  KOREKSI: `AGENTS.md` menyebut `fastboot boot`, tetapi jalur terbukti HP ini = TWRP `dd` ke boot(p14)/cache(p27) atau Heimdall; fastboot boot tak terbukti. `HANDOFF` baris "recovery=p17"
+  meragukan (GPT: p17=keystore). AGENTS.md TIDAK diubah (milik user) - minta user memperbaikinya.
+
+**Pelonggaran keamanan sengaja (tinjau kelak):** patch 1500, 1600, 1900, 2000, 2100, 2200 (+ PRNG lemah 0800/1000). Daftar di `ci/xnu4903/PATCHES.md`.
+
+**Langkah berikutnya (urut):**
+1. Uji build 51935301199 di QEMU (+ screenshot). Harapan: `fsck` lewat `sysctlbyname`; lihat gerbang berikutnya (kemungkinan: `fsck_hfs` pada root, `mount -uw /` (HFS rw + tulis virtio-blk BELUM teruji), `/private/var`, daemon bootstrap).
+   Gunakan `j2_systrace=1` untuk membaca syscall terakhir; `scripts/gdb/` untuk analisis lebih dalam.
+2. Pertimbangkan mengaktifkan kembali `hfs_sysctl_register()` (dugaan: hang lama karena pendaftaran ganda, bukan HFS).
+3. Perkaya root: boleh menambah `/System/Library/*` per kebutuhan (ekstrak dengan `ROOTFS.md`). Pantau ruang disk.
+4. Verifikasi/uji `PTHREAD_T_OFFSET` bila thread workqueue crash di `_pthread_wqthread`.
+5. Jalur HP (butuh izin user per langkah): driver eMMC (`draft_emmc`), loader yang membawa root FS (1,4 GB+ tak muat sebagai ramdisk di RAM 832 MiB), koreksi AGENTS.md/partisi.
+6. Utang lama: PRNG sungguhan, AES constant-time, GCM/XTS/DES/RSA NULL, layar/sentuh/GPU, driver power (panic `Halt/Restart Timed Out` saat shutdown).
+
+**Jebakan proses:** `pkill -f` membunuh shell sendiri (pakai `pgrep -x qemu-system-aar | xargs -r kill`); zsh tidak memecah variabel/meng-glob `--include=*.c` tanpa kutip; `--extra=-s` (bukan `--extra -s`);
+loop tunggu CI >590 dtk dipindah ke latar belakang (jalankan ulang loop); pelacakan syscall via gdb ~1,5 dtk/syscall (pakai `j2_systrace`); `gh` perlu `-R hildanku/ios-j2prime`.
 
 ## 1. Tujuan dan keputusan
 - Menjalankan iOS di SM-G532G: kernel **xnu-4903.270.47** (publik) yang kita port + userland iPhone 5s (iPhone6,1/N51AP)

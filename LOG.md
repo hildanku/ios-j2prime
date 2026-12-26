@@ -493,3 +493,15 @@ Format: tanggal - fase - perintah/aksi - hasil. Tandai **[observasi]** atau
 - CI 51827512833 gagal kompilasi (setMapperRequired protected). Akar sebenarnya: makro `super`=IOService -> IOPlatformExpert::start tak jalan. Patch 0900-j2-real-super-start.\n- CI 51833813974 (0900): IOPlatformExpert::start jalan; panic read_random di IOPMrootDomain::start -> patch 1000 (PRNG didaftarkan sebelum PE_init_iokit).
 - CI 51835814426 (1000): bsd_init sampai pipeinit/psem; panic pthread_functions NULL -> patch 1100 (stub).
 - CI 51837716561 (1100): sampai socketinit/domaininit; panic g_crypto_funcs NULL di tcp_init (AES). Perlu keputusan: corecrypto asli vs shim minimal.
+
+## 2026-12-26 (sesi 5: dari root HFS ke launchd asli di QEMU)
+- Driver virtio-blk (patch 1700; CI 51895888419): `rd=vd0` mount HFS dari disk virtio tanpa ramdisk, init uji exit 42.
+- `scripts/mkhfsx_j2.py`: image HFSX buatan sendiri (tanpa mount/sudo; validasi `7zz`). IPSW iPhone6,1 12.5.8 diunduh (izin user), root DMG = APFS; `7zz` 23.01 membaca; decmpfs dipulihkan `scripts/decmpfs_j2.py`.
+- launchd asli: panic `thread_selfid` NULL -> libpthread-330.250.2 kern/ dibangun ke kernel (patch 1800, 8 putaran CI: guard header bentrok, struct ksyn_waitq_element, qos headers, cabang arm64 ditulis sendiri, vm_fault tag, panic/pthread_kern/current_uthread ganda).
+- dyld: `amfi_check_dyld_policy_self() failed` -> `__mac_syscall("AMFI",90)` dijawab kernel (patch 1900). Nama policy diamati lewat gdb.
+- "No service cache" -> tambah xpcd_cache.dylib. `exit(0)` -> thread workqueue tak terbuat karena mach_vm_map/allocate STUB -> `*_kernel` (CI 51913937600: banner launchd tampil).
+- Gerbang launchd: `fsck: required boot task not present` (root diperluas), `boot task is not a platform binary` (2000), `failed to get the code signing identity` (2100 tak cukup; akar: CS_SIGNED tak pernah menyala -> 2200).
+- CI 51926868225: launchd lolos, `fsck` (pid 2) macet di `sysctlbyname`; `j2_systrace` (2300): hanya 201 syscall seluruh boot; gdb attach: SLIST sysctl self-loop pada `kern.pthread_mutex_default_policy` (terdaftar ganda) -> perbaikan di 1800 (CI 51935301199, belum diuji).
+- Sub-agent: review arm64 libpthread/AMFI (cocok; risiko PTHREAD_T_OFFSET) dan draf driver eMMC baca-saja (`draft_emmc/`, belum terhubung). Temuan: jalur HP terbukti = TWRP dd/Heimdall, bukan fastboot boot.
+- Repo dijadikan PUBLIK oleh user (menit Actions gratis). Audit: tak ada biner/identitas terlacak.
+- Dokumen baru: `ci/xnu4903/PATCHES.md`, `ROOTFS.md`, `scripts/gdb/README.md`. Sesi ditutup atas permintaan user; tanpa `git push`.
