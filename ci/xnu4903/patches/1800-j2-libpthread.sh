@@ -25,6 +25,8 @@ s = s.replace('kern_return_t pthread_start(kmod_info_t * ki, void *d);\n', 'kern
 s = s.replace('kern_return_t pthread_stop(kmod_info_t *ki, void *d);\n', '')
 s = s.replace('kern_return_t pthread_start(__unused kmod_info_t * ki, __unused void *d)', 'kern_return_t j2_pthread_start(void)')
 s = re.sub(r'kern_return_t pthread_stop\(.*?\n}\n', '', s, flags=re.S)
+s = s.replace('pthread_callbacks_t pthread_kern;\n', '')   # sudah didefinisikan di pthread_shims.c
+s = re.sub(r'struct uthread\*\s*\ncurrent_uthread\(void\)\n\{.*?\n\}\n', '', s, flags=re.S)   # sudah ada di kern_proc.c
 open(p, 'w').write(s)
 PY
 
