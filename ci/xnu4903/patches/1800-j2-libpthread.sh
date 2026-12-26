@@ -8,7 +8,13 @@ TAG=libpthread-330.250.2
 S=../libpthread-src/kern; D=bsd/pthread/lp
 rm -rf $D; mkdir -p $D
 cp $S/*.h $D/
-sed -i.bak 's|#include "kern/|#include "|' $D/*.h; rm -f $D/*.bak   # kern_internal.h memakai "kern/xxx.h" (relatif ke akar libpthread)
+cp ../libpthread-src/private/qos_private.h $D/qos_private.h
+# <sys/qos.h> dan <sys/qos_private.h> tidak ada di pohon xnu (milik libpthread/SDK): pasang ke bsd/sys/
+sed '/#include <Availability.h>/d' ../libpthread-src/sys/qos.h > bsd/sys/qos.h
+cp ../libpthread-src/sys/qos_private.h bsd/sys/qos_private.h
+printf '#include <sys/qos.h>\n' > $D/qos.h   # pthread/qos.h asli butuh SDK userland (Availability.h); kernel cukup sys/qos.h
+sed -i.bak 's|^#define _QOS_PRIVATE_H|#define _QOS_PRIVATE_H\n#ifndef __API_AVAILABLE\n#define __API_AVAILABLE(...)\n#endif|' $D/qos_private.h; rm -f $D/qos_private.h.bak
+sed -i.bak -e 's|#include "kern/|#include "|' -e 's|#include "pthread/qos.h"|#include "qos.h"|' -e 's|#include "private/qos_private.h"|#include "qos_private.h"|' -e 's|#include <pthread/qos.h>|#include "qos.h"|' $D/*.h; rm -f $D/*.bak   # kern_internal.h memakai "kern/xxx.h" (relatif ke akar libpthread)
 cp $S/kern_init.c $D/j2lp_init.c; cp $S/kern_support.c $D/j2lp_support.c; cp $S/kern_synch.c $D/j2lp_synch.c
 # kext -> built-in: ganti pthread_start (kmod) dengan j2_pthread_start(void); buang pthread_stop
 python3 - <<'PY'
