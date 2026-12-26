@@ -1,5 +1,5 @@
 #!/bin/bash
-# Dijalankan dalam xnu/. dyld iOS 12 memanggil __mac_syscall("AppleMobileFileIntegrity", 90, args) (amfi_check_dyld_policy_self);
+# Dijalankan dalam xnu/. dyld iOS 12 memanggil __mac_syscall("AMFI", 90, args)  (nama policy "AMFI", diamati lewat gdb) (amfi_check_dyld_policy_self);
 # tanpa kext AMFI (closed source) panggilan itu gagal ENOPOLICY dan dyld berhenti ("amfi_check_dyld_policy_self() failed").
 # Di sini dijawab langsung oleh kernel: semua bit "allow" menyala. PELONGGARAN KEAMANAN SENGAJA, hanya MT6737T (ios-j2prime).
 # Tata letak args (diamati di QEMU/gdb, bukan dokumen): arg[0]=input_flags (u64), arg[1]=pointer ke output_flags (u64).
@@ -12,7 +12,7 @@ anchor = '\tAUDIT_ARG(mac_string, target);\n\n\terror = ENOPOLICY;\n'
 assert s.count(anchor) == 1, 'jangkar __mac_syscall tidak unik'
 new = '''\tAUDIT_ARG(mac_string, target);
 #if defined(ARM64_BOARD_CONFIG_MT6737T)
-\tif (strcmp(target, "AppleMobileFileIntegrity") == 0 && uap->call == 90) {   /* j2-amfi */
+\tif ((strcmp(target, "AMFI") == 0 || strcmp(target, "AppleMobileFileIntegrity") == 0) && uap->call == 90) {   /* j2-amfi */
 \t\tuint64_t j2_out = 0x7f;
 \t\tuser_addr_t j2_outp = 0;
 \t\tif (copyin(uap->arg + sizeof(uint64_t), &j2_outp, sizeof(j2_outp)) != 0 ||
