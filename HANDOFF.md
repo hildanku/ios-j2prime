@@ -10,6 +10,12 @@ Diperbarui 2026-12-26 (akhir sesi 5; lihat bagian 0 dulu). Bahasa kerja dengan u
 **Status satu kalimat:** `launchd` ASLI iOS 12.5.8 (libxpc-1336.260.13) + dyld + libpthread kernel nyata berjalan di QEMU di atas kernel xnu-4903 kita;
 ia lolos semua gerbang code signing (via pelonggaran sengaja) dan menjalankan boot task `fsck` (pid 2), yang macet di `sysctlbyname` karena BUG SAYA (sysctl terdaftar dua kali). Perbaikan sudah di patch 1800, build CI belum diuji.
 
+**UPDATE sesi 6 (2026-12-26): run 51935301199 DIUJI** (kernel `mt6737t_sysctl.unstripped`): `fsck` tak macet lagi di sysctl [observasi]. Gerbang berikutnya, semuanya masalah ISI ROOT, bukan kernel:
+1. `fsck-safe` gagal "Filesystem cannot be checked" karena `/private/etc/fstab` tak ada [observasi; fstab dengan passno 1 juga gagal, sebabnya belum diselidiki; passno 0 lolos].
+2. task `fstab` (`mount -vat nonfs`) mencoba exec `/Library/Filesystems/hfs.fs/Contents/Resources/mount_hfs` (ENOENT) [observasi]. Solusi: `noauto` pada baris root.
+3. Dengan `/dev/vd0 / hfs rw,noauto 0 0` (root-full3.img) semua boot task lolos; launchd menjalankan pid 2..9 dan pid 9 menunggu (kevent) sampai 240 dtk, tanpa panic [observasi]. Proses pid 9 belum diidentifikasi (ramoops terpotong).
+Langkah berikut: identifikasi pid 9 / daemon berikutnya; tambah `/Library/Filesystems/hfs.fs` bila ingin `mount -uw /`. Image: `~/ipsw-j2-iphone6-1/root-full3.img`. Tidak ada git push, HP tak disentuh.
+
 **PENTING (instruksi user saat sesi ditutup): JANGAN `git push`.** Commit dokumentasi sesi ini hanya LOKAL. Remote kerja: `j2` (`hildanku/ios-j2prime`, kini PUBLIK; CI memakai `gh ... -R hildanku/ios-j2prime`
 karena `gh` default ke `origin`=svega-labs). Tanyakan user sebelum push berikutnya.
 

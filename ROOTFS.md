@@ -17,6 +17,7 @@ Lokasi di mesin pengembang (bukan di repo): `~/ipsw-j2-iphone6-1/` dan `~/tools-
    `System/Library/LaunchDaemons`, `System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64` (1,27 GB), `System/Library/Caches/com.apple.xpcd/xpcd_cache.dylib`.
 3. Pulihkan isi: `python3 -I scripts/decmpfs_j2.py $(find ... -name '*:com.apple.decmpfs' | sed 's/:com.apple.decmpfs$//')` (tipe 4 = zlib di resource fork didukung; tipe lain dilaporkan GAGAL).
 4. Susun `stage/` (hardlink berkas, buang `*:com.apple*`, simpan symlink) + symlink `var`,`etc`,`tmp` -> `private/...`.
+4b. Buat `stage/private/etc/fstab` berisi satu baris: `/dev/vd0 / hfs rw,noauto 0 0` (tanpa fstab, `fsck -fy` gagal "Filesystem cannot be checked"; dengan passno 1 tetap gagal; tanpa `noauto`, `mount -vat nonfs` mencari `/Library/Filesystems/hfs.fs/.../mount_hfs` yang tak ada).
 5. `python3 -I scripts/mkhfsx_j2.py OUT.img stage --mkdir dev --mkdir private/var --mkdir private/etc --mkdir private/tmp --slack-mb 64`
    (HFSX tanpa jurnal, ditulis dari TN1150; divalidasi dengan `7zz l` dan boot QEMU).
 6. Jalankan: `python3 -I scripts/qemu-j2.py kernel-src/built/KERNEL.unstripped --vblk OUT.img --secs 240 --out /tmp/qemu-j2-X`
