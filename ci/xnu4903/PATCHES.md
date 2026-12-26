@@ -28,7 +28,9 @@ dipakai di luar eksperimen). Status per 2026-12-26.
 | 2100 | `csops(CS_OPS_IDENTITY)` tanpa cek CS_VALID | **ya** | mungkin redundan setelah 2200 |
 | 2200 | `cs_blob` dianggap `CS_VALID\|CS_SIGNED` bila hook MAC tak menolak | **ya** | hash halaman tetap dicek saat page-in |
 | 2300 | boot-arg `j2_systrace=1`: cetak `sys[pid] kode arg0 arg1` per syscall | - | diagnostik, tanpa efek bila boot-arg tak ada |
-| 2400 | `__mac_syscall("Sandbox", ...)` dijawab sukses (call 4: string kosong ke buf; lain: 0) | **ya** | xpcproxy butuh ini; tanpa itu semua LaunchDaemon gagal (exit 78); BELUM DIBUILD/DIUJI |
+| 2400 | `__mac_syscall("Sandbox", ...)` dijawab sukses (call 4: string kosong ke buf; lain: 0) | **ya** | xpcproxy butuh ini; tanpa itu semua LaunchDaemon gagal (exit 78); dibuild (51955522868) & jalan di QEMU; ternyata BUKAN penyebab exit 78 (itu /etc/passwd hilang), dipertahankan, perlu tidaknya belum diketahui |
+| 2500 | `handle_user_abort`: cetak `j2vm: pid addr type res esr fsc` + entri vm_map di alamat fault (maks 40 baris) | - | diagnostik murni; dibuild 51970900585 |
+| 2600 | root bisa rw: (1) `__mac_mount` tak lagi EPERM utk `mount -uw /` pada SECURE_KERNEL; (2) boot-arg `j2_rootrw=1` -> root dipasang rw sejak awal (`vfs_rootmountalloc_internal`) | **ya** | utang root read-only; di iOS asli root ro & /var partisi terpisah, di sini satu partisi. BELUM DIBUILD/DIUJI (default tetap ro tanpa boot-arg) |
 
 ## Pelajaran teknis (jangan diulang)
 - Di kernel arm64 `mach_vm_map` dan `mach_vm_allocate` adalah STUB (`mov x0,#0; ret`): panggilan lolos pura-pura sukses. Pakai `mach_vm_map_kernel` / `mach_vm_allocate_kernel`.
