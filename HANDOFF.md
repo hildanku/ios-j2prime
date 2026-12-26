@@ -31,6 +31,8 @@ Pilihan: (1) kernel: mount root rw sejak awal (cari flag di `vfs_mountroot`/boot
 **Sesi 6 (opsi 3, root-full8.img: fstab `rw,noauto`, tzinit abort diabaikan):** launchd stabil: "Early boot complete", memuat ~ratusan LaunchDaemons (backboardd, SpringBoard, CommCenter, powerd, logd, configd...), tanpa panic [observasi]. Hanya peringatan plist, `Could not import service` (SepUpdateTimer, iomfb_bics_daemon), `getaddrinfo` gagal (tak ada `/etc/hosts`/`/etc/services`), `/AppleInternal` tak ada. Log ramoops terbatas (~47 KB), jadi spawn daemon sesudahnya belum terlihat.
 Langkah berikut [dugaan]: root hanya berisi sebagian kecil userland (`/usr/libexec` terpilih, tanpa frameworks/`/usr/lib` selain dyld+cache), jadi daemon yang di-spawn kemungkinan gagal exec/dyld; perlu cari daemon pertama yang benar-benar start (gdb `j2_exec.py`) dan tambah `/etc/{hosts,services,...}`.
 
+**Build CI patch 2400: run 51955522868 (MT6737T RELEASE, dipush ke j2 atas izin user 2026-12-26; run 51955494537 salah input BCM2837, dibatalkan).**
+
 **Sesi 6 (xpcproxy):** semua LaunchDaemon di-spawn lewat `xpcproxy`, yang selalu gagal ("Service could not initialize", exit 78) [observasi]. gdb (`/tmp/gd/mac2.py`, hbreak `___mac_syscall`): xpcproxy memanggil `__mac_syscall("Sandbox", 4, {pid, buf, 0x400})` dan kernel menjawab ENOPOLICY (0x67); proses lain memanggil `("Sandbox", 2, ...)` (sandbox_check) berkali-kali, juga 0x67 [observasi]. Korelasi kuat dgn kegagalan, tapi bahwa INI penyebab exit 78 belum terbukti [dugaan].
 Patch baru `ci/xnu4903/patches/2400-j2-sandbox-stub.sh` (commit lokal, divalidasi hanya sintaks/penerapan di salinan mac_base.c): jawab policy "Sandbox" sukses. BELUM di-push/di-build: CI butuh `git push` ke `j2`, dan user melarang push -> MINTA IZIN USER dulu.
 
