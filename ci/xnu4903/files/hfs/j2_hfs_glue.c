@@ -56,7 +56,7 @@ j2_hfs_register(void)
 	}
 	hfs_init_zones();
 	/* hfs_sysctl_register() TIDAK dipanggil: di dalam kernel makro SYSCTL_* sudah terdaftar otomatis (linker set);
-	 * mendaftarkan ulang membuat daftar oid melingkar -> sysctl_register_oid berputar selamanya (teramati di QEMU). */
+	 * mendaftarkan ulang membuat daftar oid melingkar -> sysctl_register_oid berputar selamanya (dugaan dari hang di QEMU, belum diverifikasi). */
 	printf("hfs: registered (built-in)\n");
 	return 0;
 }
