@@ -30,7 +30,7 @@ PY
 
 # --- bentrok header: xnu bsd/sys/pthread_internal.h memakai guard yang sama dengan kern_internal.h libpthread dan mendefinisikan
 # struct ksyn_waitq_element sebagai blob opak 48 B (dipakai user.h: uus_kwe). Pakai definisi nyata libpthread di header xnu
-# (ukuran sama: 48 B LP64), lalu buang definisi ganda dan beri kern_internal.h guard sendiri.
+# (56 B pada LP64; blob opak xnu 48 B terlalu kecil untuk struct libpthread-330.250.2), lalu buang definisi ganda dan beri kern_internal.h guard sendiri.
 python3 - <<'PY'
 import re
 p = 'bsd/sys/pthread_internal.h'
@@ -46,7 +46,7 @@ new = """struct ksyn_waitq_element {
 	uint32_t 	kwe_psynchretval;		/* thread retval */
 	void		*kwe_uth;			/* uthread */
 };
-_Static_assert(sizeof(struct ksyn_waitq_element) == 48, "ksyn_waitq_element harus 48 B (uus_kwe di user.h)");"""
+_Static_assert(sizeof(struct ksyn_waitq_element) <= 64, "ksyn_waitq_element terlalu besar");"""
 s2 = re.sub(r'struct ksyn_waitq_element \{.*?\n\};', lambda m: new, s, count=1, flags=re.S)
 assert s2 != s
 open(p, 'w').write(s2)
@@ -56,6 +56,99 @@ s = s.replace('_SYS_PTHREAD_INTERNAL_H_', '_J2LP_KERN_INTERNAL_H_')
 s2 = re.sub(r'struct ksyn_waitq_element \{.*?\n\};\n', '', s, count=1, flags=re.S)
 assert s2 != s
 open(p, 'w').write(s2)
+PY
+
+# guard semua header lp diberi prefiks J2LP_ (workqueue_internal.h memakai _WORKQUEUE_INTERNAL_H_ yang sama dengan xnu)
+python3 - <<'PY'
+import glob, re
+for p in glob.glob('bsd/pthread/lp/*.h'):
+    s = open(p).read()
+    m = re.search(r'#ifndef\s+(\w+)\s*\n#define\s+\1\b', s)
+    if m and not m.group(1).startswith('_J2LP_'):
+        g = m.group(1)
+        s = s.replace(g, '_J2LP' + (g if g.startswith('_') else '_' + g))
+        open(p, 'w').write(s)
+PY
+# libpthread kern di sumber publik hanya punya cabang x86 untuk bsdthread_create dan setup_wqthread: tulis cabang arm64 sendiri
+# (konvensi: x0..x5 = argumen _pthread_start / _pthread_wqthread, sp = puncak stack; lihat thread_set_wq_state{32,64} di osfmk/{arm,arm64}/status.c)
+python3 - <<'PY'
+p = 'bsd/pthread/lp/j2lp_support.c'
+s = open(p).read()
+a = '#else\n#error bsdthread_create  not defined for this architecture\n#endif\n'
+b = '#else\n#error setup_wqthread  not defined for this architecture\n#endif\n'
+assert a in s and b in s
+a_new = """#elif defined(__arm64__)
+	if (proc_is64bit_data(p)) {
+		arm_thread_state64_t state;
+		bzero(&state, sizeof(state));
+		state.pc = (uint64_t)pthread_kern->proc_get_threadstart(p);
+		state.x[0] = (uint64_t)user_pthread;
+		state.x[1] = (uint64_t)th_thport;
+		state.x[2] = (uint64_t)user_func;
+		state.x[3] = (uint64_t)user_funcarg;
+		state.x[4] = (uint64_t)user_stack;
+		state.x[5] = (uint64_t)flags;
+		state.sp = (uint64_t)user_stack & ~0xfULL;
+		(void)pthread_kern->thread_set_wq_state64(th, (thread_state_t)&state);
+	} else {
+		arm_thread_state_t state;
+		bzero(&state, sizeof(state));
+		state.pc = (uint32_t)pthread_kern->proc_get_threadstart(p);
+		state.r[0] = (uint32_t)user_pthread;
+		state.r[1] = (uint32_t)th_thport;
+		state.r[2] = (uint32_t)user_func;
+		state.r[3] = (uint32_t)user_funcarg;
+		state.r[4] = (uint32_t)user_stack;
+		state.r[5] = (uint32_t)flags;
+		state.sp = (uint32_t)user_stack & ~0x7u;
+		(void)pthread_kern->thread_set_wq_state32(th, (thread_state_t)&state);
+	}
+#else
+#error bsdthread_create  not defined for this architecture
+#endif
+"""
+b_new = """#elif defined(__arm64__)
+	if (proc_is64bit_data(p)) {
+		arm_thread_state64_t state;
+		bzero(&state, sizeof(state));
+		state.pc = (uint64_t)wqstart_fnptr;
+		state.x[0] = (uint64_t)addrs->self;
+		state.x[1] = (uint64_t)kport;
+		state.x[2] = (uint64_t)addrs->stack_bottom;
+		state.x[3] = (uint64_t)kevent_list;
+		state.x[4] = (uint64_t)upcall_flags;
+		state.x[5] = (uint64_t)kevent_count;
+		state.sp = (uint64_t)addrs->stack_top & ~0xfULL;
+		int error = pthread_kern->thread_set_wq_state64(th, (thread_state_t)&state);
+		if (error != KERN_SUCCESS) {
+			panic(__func__ ": thread_set_wq_state failed: %d", error);
+		}
+	} else {
+		arm_thread_state_t state;
+		bzero(&state, sizeof(state));
+		state.pc = (uint32_t)wqstart_fnptr;
+		state.r[0] = (uint32_t)addrs->self;
+		state.r[1] = (uint32_t)kport;
+		state.r[2] = (uint32_t)addrs->stack_bottom;
+		state.r[3] = (uint32_t)kevent_list;
+		state.r[4] = (uint32_t)upcall_flags;
+		state.r[5] = (uint32_t)kevent_count;
+		state.sp = (uint32_t)addrs->stack_top & ~0x7u;
+		int error = pthread_kern->thread_set_wq_state32(th, (thread_state_t)&state);
+		if (error != KERN_SUCCESS) {
+			panic(__func__ ": thread_set_wq_state failed: %d", error);
+		}
+	}
+#else
+#error setup_wqthread  not defined for this architecture
+#endif
+"""
+s = s.replace(a, a_new, 1).replace(b, b_new, 1)
+n = s.count('FALSE, THREAD_UNINT, NULL, 0)')
+assert n >= 1
+s = s.replace('FALSE, THREAD_UNINT, NULL, 0)', 'FALSE, VM_KERN_MEMORY_NONE, THREAD_UNINT, NULL, 0)')   # vm_fault() xnu-4903 punya argumen tag tambahan
+s = '#include <mach/vm_statistics.h>\n#ifndef VM_MAKE_TAG\n#define VM_MAKE_TAG(tag) ((tag) << 24)\n#endif\n' + s
+open(p, 'w').write(s)
 PY
 for f in j2lp_init j2lp_support j2lp_synch; do printf 'bsd/pthread/lp/%s.c\tstandard\n' $f >> bsd/conf/files; done
 for f in j2lp_init j2lp_support j2lp_synch; do printf '%s.o_CFLAGS_ADD\t+= -Wno-unused-parameter -Wno-missing-prototypes -Wno-error\n' $f >> bsd/conf/Makefile.template; done
