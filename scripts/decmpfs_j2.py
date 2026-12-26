@@ -23,13 +23,19 @@ def restore(path):
             blk = r[data_off + 4 + off:data_off + 4 + off + ln]
             out += blk[1:] if blk[:1] == b'\xff' else zlib.decompress(blk)
     else:
-        raise SystemExit('%s: tipe decmpfs %d belum didukung' % (path, typ))
+        raise ValueError('%s: tipe decmpfs %d belum didukung' % (path, typ))
     if len(out) != usize:
         raise SystemExit('%s: ukuran %d != %d' % (path, len(out), usize))
     mode = os.stat(path).st_mode
+    os.chmod(path, mode | 0o200)       # 7zz mengekstrak berkas r-x: perlu bisa ditulis sementara
     open(path, 'wb').write(out)
     os.chmod(path, mode)
     print('%s: %d byte (tipe %d)' % (path, len(out), typ), file=sys.stderr)
 
+bad = 0
 for p in sys.argv[1:]:
-    restore(p)
+    try:
+        restore(p)
+    except (ValueError, SystemExit, OSError) as e:      # lanjutkan; laporkan di akhir
+        print('GAGAL:', e, file=sys.stderr); bad += 1
+sys.exit(1 if bad else 0)
