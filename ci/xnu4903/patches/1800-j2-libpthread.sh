@@ -156,6 +156,7 @@ python3 - <<'PY'
 for f in ('j2lp_init', 'j2lp_support', 'j2lp_synch'):
     p = 'bsd/pthread/lp/%s.c' % f
     s = open(p).read()
+    s = s.replace('extern void panic(const char *string, ...) __printflike(1,2) __dead2;', '/* panic: deklarasi lokal dibuang (macro panic xnu) */')
     open(p, 'w').write('#include <sys/param.h>\n#include <mach/mach_types.h>\n#include <kern/kern_types.h>\n#include <sys/proc_internal.h>\n' + s)
 PY
 for f in j2lp_init j2lp_support j2lp_synch; do printf 'bsd/pthread/lp/%s.c\tstandard\n' $f >> bsd/conf/files; done
