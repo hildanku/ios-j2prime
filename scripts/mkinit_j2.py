@@ -5,14 +5,20 @@ Pakai: mkinit_j2.py OUT"""
 import struct, sys
 
 MSG = b"j2 init: userland alive (static arm64 Mach-O)\n"
+PATH = b"/dev/console\0"
 def movz(rd, imm): return 0xD2800000 | (imm << 5) | rd
 def adr(rd, off): return 0x10000000 | ((off & 3) << 29) | (((off >> 2) & 0x7ffff) << 5) | rd
 SVC80 = 0xD4001001
-code_words = [movz(0, 1), None, movz(2, len(MSG)), movz(16, 4), SVC80,      # write(1, msg, len)
-              movz(0, 42), movz(16, 1), SVC80, 0x14000000]                   # exit(42); b .
-code_words[1] = adr(1, len(code_words) * 4 - 4)                              # adr x1 (indeks 1) -> pesan tepat setelah kode
+# Kernel tidak membuka fd 0-2 untuk init (launchd asli membukanya sendiri), jadi buka /dev/console dulu.
+# open(path, O_RDWR) -> fd di x0; write(fd, msg, len); exit(42)
+code_words = [None, movz(1, 2), movz(16, 5), SVC80,                              # 0..3 open
+              None, movz(2, len(MSG)), movz(16, 4), SVC80,                       # 4..7 write(x0=fd, msg, len)
+              movz(0, 42), movz(16, 1), SVC80, 0x14000000]                       # 8..11 exit(42); b .
+data_off = len(code_words) * 4
+code_words[0] = adr(0, data_off - 0 * 4)                                         # path tepat setelah kode
+code_words[4] = adr(1, data_off + len(PATH) - 4 * 4)                             # pesan setelah path
 code = b''.join(struct.pack('<I', w) for w in code_words)
-code += MSG
+code += PATH + MSG
 PAGE = 0x4000; BASE = 0x100000000
 def seg(name, vmaddr, vmsize, fileoff, filesize, prot):
     return struct.pack('<II16sQQQQiiII', 0x19, 72, name.ljust(16, b'\0'), vmaddr, vmsize, fileoff, filesize, prot, prot, 0, 0)
