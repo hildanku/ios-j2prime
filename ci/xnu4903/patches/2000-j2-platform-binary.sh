@@ -17,12 +17,13 @@ new = """#if defined(ARM64_BOARD_CONFIG_MT6737T) /* j2-platform-binary */
 	(void)p;
 	(void)csblob;
 	return 1;
-#endif
+#else
 	csblob = csproc_get_blob(p);
 
 	/* If there is no csblob this returns 0 because
 	 *  it is true that it is not a platform binary */
 	return (csblob == NULL) ? 0 : csblob->csb_platform_binary;
+#endif
 """
 s = s.replace(old, new, 1)
 open(p, 'w').write(s)
