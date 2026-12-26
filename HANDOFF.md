@@ -28,6 +28,9 @@ Temuan sampingan [observasi]: symlink hasil `7zz` bersifat ABSOLUT ke `/home/sve
 Mencoba `mount -uw /` via fstab `/dev/vd0 / hfs rw 0 0` + `/Library/Filesystems/hfs.fs/Contents/Resources/mount_hfs` -> `/sbin/mount_hfs` (root-full7.img): `mount_hfs` jalan, lalu "GetMasterBlock: Error 16 (EBUSY) opening /dev/vd0" dan `mount()` gagal "Operation not permitted" [observasi]. Penyebab EPERM belum diketahui (kandidat: jalur update HFS/`hfs_mount` pada root, atau open EXLOCK vd0 yg sudah di-mount) [dugaan].
 Pilihan: (1) kernel: mount root rw sejak awal (cari flag di `vfs_mountroot`/boot-arg) - butuh build CI; (2) selidiki EPERM lewat gdb di `mount_common`/`hfs_mount`; (3) sementara jalankan semua tanpa tulis (tzinit tetap abort, tak fatal bagi launchd).
 
+**Sesi 6 (opsi 3, root-full8.img: fstab `rw,noauto`, tzinit abort diabaikan):** launchd stabil: "Early boot complete", memuat ~ratusan LaunchDaemons (backboardd, SpringBoard, CommCenter, powerd, logd, configd...), tanpa panic [observasi]. Hanya peringatan plist, `Could not import service` (SepUpdateTimer, iomfb_bics_daemon), `getaddrinfo` gagal (tak ada `/etc/hosts`/`/etc/services`), `/AppleInternal` tak ada. Log ramoops terbatas (~47 KB), jadi spawn daemon sesudahnya belum terlihat.
+Langkah berikut [dugaan]: root hanya berisi sebagian kecil userland (`/usr/libexec` terpilih, tanpa frameworks/`/usr/lib` selain dyld+cache), jadi daemon yang di-spawn kemungkinan gagal exec/dyld; perlu cari daemon pertama yang benar-benar start (gdb `j2_exec.py`) dan tambah `/etc/{hosts,services,...}`.
+
 **PENTING (instruksi user saat sesi ditutup): JANGAN `git push`.** Commit dokumentasi sesi ini hanya LOKAL. Remote kerja: `j2` (`hildanku/ios-j2prime`, kini PUBLIK; CI memakai `gh ... -R hildanku/ios-j2prime`
 karena `gh` default ke `origin`=svega-labs). Tanyakan user sebelum push berikutnya.
 
@@ -62,7 +65,8 @@ identitas code signing (2100/2200) -> `fsck` boot task dijalankan. Detail patch 
 3. Perkaya root: boleh menambah `/System/Library/*` per kebutuhan (ekstrak dengan `ROOTFS.md`). Pantau ruang disk.
 4. Verifikasi/uji `PTHREAD_T_OFFSET` bila thread workqueue crash di `_pthread_wqthread`.
 5. Jalur HP (butuh izin user per langkah): driver eMMC (`draft_emmc`), loader yang membawa root FS (1,4 GB+ tak muat sebagai ramdisk di RAM 832 MiB), koreksi AGENTS.md/partisi.
-6. Utang lama: PRNG sungguhan, AES constant-time, GCM/XTS/DES/RSA NULL, layar/sentuh/GPU, driver power (panic `Halt/Restart Timed Out` saat shutdown).
+6. **UTANG (user minta dicatat, 2026-12-26): ROOT READ-ONLY.** Root HFS masuk rw tak jalan: `mount -uw /` gagal (EBUSY buka /dev/vd0 + `mount()` EPERM, lihat 'Sesi 6 (tzinit)'). Dampak: `tzinit` abort, daemon yang menulis ke /var akan gagal; akan jadi masalah besar nanti (data partition, tulis virtio-blk/eMMC, HFS rw belum teruji). Opsi: root rw sejak awal di kernel, atau gdb `mount_common`/`hfs_mount`. Juga: symlink absolut hasil 7zz (exfat/msdos) & fsck_hfs belum diuji.
+7. Utang lama: PRNG sungguhan, AES constant-time, GCM/XTS/DES/RSA NULL, layar/sentuh/GPU, driver power (panic `Halt/Restart Timed Out` saat shutdown).
 
 **Jebakan proses:** `pkill -f` membunuh shell sendiri (pakai `pgrep -x qemu-system-aar | xargs -r kill`); zsh tidak memecah variabel/meng-glob `--include=*.c` tanpa kutip; `--extra=-s` (bukan `--extra -s`);
 loop tunggu CI >590 dtk dipindah ke latar belakang (jalankan ulang loop); pelacakan syscall via gdb ~1,5 dtk/syscall (pakai `j2_systrace`); `gh` perlu `-R hildanku/ios-j2prime`.
