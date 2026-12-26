@@ -102,7 +102,7 @@ a_new = """#elif defined(__arm64__)
 		state.r[3] = (uint32_t)user_funcarg;
 		state.r[4] = (uint32_t)user_stack;
 		state.r[5] = (uint32_t)flags;
-		state.sp = (uint32_t)user_stack & ~0x7u;
+		state.sp = (uint32_t)user_stack & ~0xfu;
 		(void)pthread_kern->thread_set_wq_state32(th, (thread_state_t)&state);
 	}
 #else
@@ -135,7 +135,7 @@ b_new = """#elif defined(__arm64__)
 		state.r[3] = (uint32_t)kevent_list;
 		state.r[4] = (uint32_t)upcall_flags;
 		state.r[5] = (uint32_t)kevent_count;
-		state.sp = (uint32_t)addrs->stack_top & ~0x7u;
+		state.sp = (uint32_t)addrs->stack_top & ~0xfu;
 		int error = pthread_kern->thread_set_wq_state32(th, (thread_state_t)&state);
 		if (error != KERN_SUCCESS) {
 			panic(__func__ ": thread_set_wq_state failed: %d", error);
