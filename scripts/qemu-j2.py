@@ -123,8 +123,10 @@ def main():
     ap.add_argument('--gdb', action='store_true', help='-s -S: berhenti di awal, tunggu gdb di :1234')
     ap.add_argument('--cmdline', default=DEF_CMDLINE)
     ap.add_argument('--ramdisk', default=None, help='image disk mentah (mis. HFS+) sebagai root: ditaruh di atas boot_args, ADT /chosen/memory-map/RAMDisk, cmdline rd=md0')
+    ap.add_argument('--vblk', default=None, help='image disk mentah sebagai perangkat virtio-blk (root rd=vd0, boot-arg j2_vblk=1); snapshot=on: tulisan tak mengubah berkas')
     ap.add_argument('--extra', default='', help='opsi QEMU tambahan (string)')
     a = ap.parse_args()
+    if a.vblk: a.cmdline += ' j2_vblk=1 rd=vd0'
     os.makedirs(a.out, exist_ok=True)
     d, segs, entry = macho(a.kernel)
     text = next(s for s in segs if s[0] == '__TEXT')[1]
@@ -172,6 +174,8 @@ def main():
     for l in loaders: cmd += l
     cmd += ['-device', 'loader,addr=%#x,cpu-num=0' % STUB_PA]
     if a.gdb: cmd += ['-s', '-S']
+    if a.vblk:
+        cmd += ['-global', 'virtio-mmio.force-legacy=false', '-drive', 'if=none,id=hd0,format=raw,snapshot=on,file=%s' % a.vblk, '-device', 'virtio-blk-device,drive=hd0']
     if a.extra: cmd += a.extra.split()
     print(' '.join(cmd), file=sys.stderr)
     p = subprocess.Popen(cmd)
