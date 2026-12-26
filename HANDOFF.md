@@ -20,6 +20,9 @@ Langkah berikut: identifikasi pid 9 / daemon berikutnya; tambah `/Library/Filesy
 `x0` dari gdb bertanda, perlu `& (2**64-1)`]. Urutan exec: launchd, fsck, init_data_protection, mobile_obliterator, fsck, cc_fips_test, mount, keybagd. Ia menunggu (kevent) tanpa akhir [observasi].
 Dugaan: keybagd menunggu layanan IOKit `AppleKeyStore` (kernel kita tak punya IOKit userclient itu) [dugaan]. Pilihan: (a) kernel: stub AppleKeyStore; (b) root: ganti keybagd dengan Mach-O arm64 mini yang `exit(0)` (perlu toolchain/binari kecil); (c) patch string plist Boot di launchd. Menunggu keputusan user.
 
+**Sesi 6 (opsi c dijalankan):** di `stage2/sbin/launchd` string `<string>/usr/libexec/keybagd</string>` diganti `.../nokeybg` (panjang sama; berkas disalin dulu karena hardlink ke `rootfs/`). Image `root-full4.img`.
+Hasil [observasi]: launchd lewat gerbang keybag, `tzinit` abort (Abort trap: 6), "Could not bind to system logger socket", lalu **"Early boot complete. Continuing system boot."** - launchd memuat LaunchDaemons (backboardd dst.). Langkah berikut: lihat daemon apa yang jalan/crash setelah itu, mulai dari `tzinit` abort.
+
 **PENTING (instruksi user saat sesi ditutup): JANGAN `git push`.** Commit dokumentasi sesi ini hanya LOKAL. Remote kerja: `j2` (`hildanku/ios-j2prime`, kini PUBLIK; CI memakai `gh ... -R hildanku/ios-j2prime`
 karena `gh` default ke `origin`=svega-labs). Tanyakan user sebelum push berikutnya.
 
