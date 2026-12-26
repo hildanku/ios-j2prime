@@ -27,6 +27,36 @@ s = s.replace('kern_return_t pthread_start(__unused kmod_info_t * ki, __unused v
 s = re.sub(r'kern_return_t pthread_stop\(.*?\n}\n', '', s, flags=re.S)
 open(p, 'w').write(s)
 PY
+
+# --- bentrok header: xnu bsd/sys/pthread_internal.h memakai guard yang sama dengan kern_internal.h libpthread dan mendefinisikan
+# struct ksyn_waitq_element sebagai blob opak 48 B (dipakai user.h: uus_kwe). Pakai definisi nyata libpthread di header xnu
+# (ukuran sama: 48 B LP64), lalu buang definisi ganda dan beri kern_internal.h guard sendiri.
+python3 - <<'PY'
+import re
+p = 'bsd/sys/pthread_internal.h'
+s = open(p).read()
+new = """struct ksyn_waitq_element {
+	TAILQ_ENTRY(ksyn_waitq_element) kwe_list;	/* link to other list members */
+	void *          kwe_kwqqueue;            	/* queue blocked on */
+	struct thread * kwe_thread;
+	uint16_t        kwe_state;			/* state */
+	uint16_t        kwe_flags;
+	uint32_t        kwe_lockseq;			/* the sequence of the entry */
+	uint32_t	kwe_count;			/* upper bound on number of matches still pending */
+	uint32_t 	kwe_psynchretval;		/* thread retval */
+	void		*kwe_uth;			/* uthread */
+};
+_Static_assert(sizeof(struct ksyn_waitq_element) == 48, "ksyn_waitq_element harus 48 B (uus_kwe di user.h)");"""
+s2 = re.sub(r'struct ksyn_waitq_element \{.*?\n\};', lambda m: new, s, count=1, flags=re.S)
+assert s2 != s
+open(p, 'w').write(s2)
+p = 'bsd/pthread/lp/kern_internal.h'
+s = open(p).read()
+s = s.replace('_SYS_PTHREAD_INTERNAL_H_', '_J2LP_KERN_INTERNAL_H_')
+s2 = re.sub(r'struct ksyn_waitq_element \{.*?\n\};\n', '', s, count=1, flags=re.S)
+assert s2 != s
+open(p, 'w').write(s2)
+PY
 for f in j2lp_init j2lp_support j2lp_synch; do printf 'bsd/pthread/lp/%s.c\tstandard\n' $f >> bsd/conf/files; done
 for f in j2lp_init j2lp_support j2lp_synch; do printf '%s.o_CFLAGS_ADD\t+= -Wno-unused-parameter -Wno-missing-prototypes -Wno-error\n' $f >> bsd/conf/Makefile.template; done
 # pthread_init(): daftarkan libpthread asli sebagai ganti tabel stub
