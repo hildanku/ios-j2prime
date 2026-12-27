@@ -38,8 +38,22 @@ if 'j2-errtrace' not in s:
 			if (found >= 0) {
 				unsigned c = ++j2_tab[found].cnt;
 				if ((c & (c - 1)) == 0) {
-					printf("j2err[%d] code=%d err=%d n=%u a0=%llx a1=%llx\n", pid, code, error, c,
-					    (unsigned long long)uthread->uu_arg[0], (unsigned long long)uthread->uu_arg[1]);
+					char j2p[72];
+					size_t j2l = 0, j2i;
+					extern int copyinstr(const user_addr_t uaddr, void *kaddr, size_t len, size_t *done);
+					j2p[0] = 0;
+					if (copyinstr((user_addr_t)uthread->uu_arg[0], j2p, sizeof(j2p), &j2l) != 0) {
+						j2p[0] = 0;
+					} else {
+						for (j2i = 0; j2i + 1 < j2l; j2i++) {
+							if (j2p[j2i] < 32 || j2p[j2i] > 126) {
+								j2p[0] = 0;	/* bukan string cetak -> bukan path */
+								break;
+							}
+						}
+					}
+					printf("j2err[%d] code=%d err=%d n=%u a0=%llx a1=%llx s=%s\n", pid, code, error, c,
+					    (unsigned long long)uthread->uu_arg[0], (unsigned long long)uthread->uu_arg[1], j2p);
 				}
 			}
 		}
