@@ -124,6 +124,7 @@ def main():
     ap.add_argument('--cmdline', default=DEF_CMDLINE)
     ap.add_argument('--ramdisk', default=None, help='image disk mentah (mis. HFS+) sebagai root: ditaruh di atas boot_args, ADT /chosen/memory-map/RAMDisk, cmdline rd=md0')
     ap.add_argument('--vblk', default=None, help='image disk mentah sebagai perangkat virtio-blk (root rd=vd0, boot-arg j2_vblk=1); snapshot=on: tulisan tak mengubah berkas')
+    ap.add_argument('--fast', action='store_true', help='matikan `-d int` (log tiap exception/syscall/IRQ; ratusan MB per menit dan memperlambat guest); qemu.log tinggal guest_errors/cpu_reset')
     ap.add_argument('--vblk-persist', action='store_true', help='dengan --vblk: TANPA snapshot, tulisan guest mengubah berkas (pakai SALINAN image!)')
     ap.add_argument('--extra', default='', help='opsi QEMU tambahan (string)')
     a = ap.parse_args()
@@ -171,7 +172,7 @@ def main():
     mon = os.path.join(tmp, 'mon.sock'); log = os.path.join(a.out, 'qemu.log')
     cmd = ['qemu-system-aarch64', '-M', 'virt,gic-version=2', '-cpu', a.cpu, '-m', '1G', '-smp', '1',
            '-display', 'none', '-serial', 'null', '-monitor', 'unix:%s,server,nowait' % mon,
-           '-d', 'int,guest_errors,cpu_reset', '-D', log, '-no-reboot']
+           '-d', ('guest_errors,cpu_reset' if a.fast else 'int,guest_errors,cpu_reset'), '-D', log, '-no-reboot']
     for l in loaders: cmd += l
     cmd += ['-device', 'loader,addr=%#x,cpu-num=0' % STUB_PA]
     if a.gdb: cmd += ['-s', '-S']

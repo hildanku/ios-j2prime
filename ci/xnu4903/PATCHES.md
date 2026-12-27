@@ -35,6 +35,7 @@ dipakai di luar eksperimen). Status per 2026-12-26.
 | 2800 | dgn `j2_exectrace=1`: bila `posix_spawn` GAGAL cetak `j2spawn: FAIL pid err path a1` (a1 = label utk xpcproxy) | - | diagnostik; bedakan 'launchd tak mencoba spawn' vs 'spawn gagal sebelum exec'; dibuild 52028659987: hanya 2 kegagalan spawn (HorizonSetup, nokeybg), tak ada utk cfprefsd dkk |
 | 2900 | dgn `j2_exectrace=1`: sebelum `bsd_utaskbootstrap` hitung isi /System/Library/LaunchDaemons via VNOP_READDIR (lama + EXTENDED) + vnode_lookup tiap nama; cetak `j2dir:` | - | diagnostik; cek dugaan readdir/lookup HFS menghilangkan entri; dibuild 52034518087: 326 entri, 0 lookup gagal (HFS sehat) |
 | 3000 | boot-arg `j2_errtrace=<pid>`: cetak syscall BSD yang GAGAL milik pid itu (`j2err[pid] code err n a0 a1`, kemunculan ke-1 dan ke-2^n per (kode,err)) | - | diagnostik; utk launchd (pid 1) cari kegagalan sebelum spawn notifyd/cfprefsd; BELUM DIBUILD |
+| 3100 | boot-arg `j2_exittrace=1`: cetak tiap proses yg keluar (`j2exit[pid] comm ppid xstat=0x..`; xstat=(kode<<8)\|sinyal) | - | diagnostik; pengganti 'Service exited due to ...' launchd yg tak ke konsol; BELUM DIBUILD |
 
 ## Pelajaran teknis (jangan diulang)
 - Di kernel arm64 `mach_vm_map` dan `mach_vm_allocate` adalah STUB (`mov x0,#0; ret`): panggilan lolos pura-pura sukses. Pakai `mach_vm_map_kernel` / `mach_vm_allocate_kernel`.
