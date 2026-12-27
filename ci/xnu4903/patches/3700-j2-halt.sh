@@ -1,0 +1,98 @@
+#!/bin/bash
+# Dijalankan dalam xnu/ (SETELAH 1300 HFS, 3300). Dua hal utk volume HFS TANPA JURNAL yg dipasang rw dan dihentikan mendadak (reset WDT):
+#  1. boot-arg j2_halt=<detik>: thread kernel menjalankan shutdown bersih (reboot_kernel(RB_AUTOBOOT): matikan proses, sync, vfs_unmountall -> volume
+#     ditandai bersih) pada detik ke-<detik> sejak kernel mulai. Pakai j2_halt < j2_wdt supaya selesai sebelum kick WDT berhenti.
+#     Tanpa ini HFS kotor: boot berikut menolak mount rw ('hfs_mounthfsplus: cannot mount dirty non-journaled volumes') dan runtime memuntahkan
+#     'BlockMarkFreeInternal ... unallocated blocks' (bitmap alokasi tak ikut tertulis).
+#  2. boot-arg j2_hfsdirty=1: izinkan mount rw volume kotor (DIAGNOSTIK; volume mungkin tak konsisten!). Default mati.
+# Hanya MT6737T. Idempoten.
+set -euo pipefail
+python3 - <<'PY'
+import re
+p = 'bsd/kern/bsd_init.c'
+s = open(p).read()
+if 'j2-halt' not in s:
+    a1 = '\nvoid\nbsd_init(void)\n{\n'
+    assert s.count(a1) == 1, 'jangkar bsd_init tidak unik'
+    fn = r'''
+#if defined(ARM64_BOARD_CONFIG_MT6737T) /* j2-halt */
+extern int reboot_kernel(int howto, char *message);
+static int j2_halt_event;
+static void
+j2_halt_thread(void *param, wait_result_t wr)
+{
+	uint32_t sec = 0;
+	uint64_t ns = 0;
+	(void)param;
+	(void)wr;
+	PE_parse_boot_argn("j2_halt", &sec, sizeof(sec));
+	if (!sec) {
+		thread_terminate_self();
+	}
+	for (;;) {
+		absolutetime_to_nanoseconds(mach_absolute_time(), &ns);
+		if (ns / 1000000000ull >= sec) {
+			break;
+		}
+		assert_wait_timeout((event_t)&j2_halt_event, THREAD_UNINT, 1000, NSEC_PER_MSEC);
+		thread_block(THREAD_CONTINUE_NULL);
+	}
+	printf("j2halt: shutdown bersih dimulai (t=%llu s)\n", (unsigned long long)(ns / 1000000000ull));
+	(void)reboot_kernel(0, "j2_halt");
+	printf("j2halt: reboot_kernel kembali\n");
+	thread_terminate_self();
+}
+#endif
+'''
+    s = s.replace(a1, fn + a1, 1)
+    a2 = '\t\tbsd_init_kprintf("calling setconf\\n");\n\t\tsetconf();\n'
+    assert s.count(a2) == 1, 'jangkar setconf tidak unik'
+    st = '''#if defined(ARM64_BOARD_CONFIG_MT6737T) /* j2-halt */
+		{
+			static int j2_halt_started;
+			if (!j2_halt_started) {
+				thread_t j2_halt_th;
+				j2_halt_started = 1;
+				if (kernel_thread_start((thread_continue_t)j2_halt_thread, NULL, &j2_halt_th) == KERN_SUCCESS) {
+					thread_deallocate(j2_halt_th);
+				}
+			}
+		}
+#endif
+'''
+    s = s.replace(a2, st + a2, 1)
+    open(p, 'w').write(s)
+
+p = 'bsd/hfs/core/hfs_vfsutils.c'
+s = open(p).read()
+if 'j2_hfs_allow_dirty' not in s:
+    pat = re.compile(r'(if \(\(hfsmp->hfs_flags & HFS_READ_ONLY\) == 0 && hfsmp->jnl == NULL &&\s*\(SWAP_BE32\(vhp->attributes\) & kHFSVolumeUnmountedMask\) == 0)\) \{')
+    assert len(pat.findall(s)) == 1, 'jangkar mount dirty hfs_vfsutils.c tidak unik/ada'
+    s = pat.sub(lambda m: m.group(1) + ' && !j2_hfs_allow_dirty()) {', s, count=1)
+    # sisipkan pembantu sebelum fungsi pertama yg memakai syarat itu: taruh di awal berkas setelah #include terakhir di 60 baris pertama
+    helper = '''
+/* j2-halt: boot-arg j2_hfsdirty=1 mengizinkan mount rw volume kotor (diagnostik) */
+#include <pexpert/pexpert.h>
+static int
+j2_hfs_allow_dirty(void)
+{
+	static int v = -1;
+	if (v < 0) {
+		uint32_t a = 0;
+		PE_parse_boot_argn("j2_hfsdirty", &a, sizeof(a));
+		v = a ? 1 : 0;
+	}
+	return v;
+}
+'''
+    m = None
+    head = s[:s.index('\n', s.find('\n', 0) + 1)] if False else s
+    for mm_ in re.finditer(r'^#include .*\n', s, re.M):
+        if s.count('\n', 0, mm_.start()) > 120:   # hanya blok #include di awal berkas
+            break
+        m = mm_
+    assert m, 'tak ada #include di awal hfs_vfsutils.c'
+    s = s[:m.end()] + helper + s[m.end():]
+    open(p, 'w').write(s)
+PY
+grep -c 'j2-halt' bsd/kern/bsd_init.c bsd/hfs/core/hfs_vfsutils.c 2>/dev/null
