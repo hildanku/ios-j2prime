@@ -129,3 +129,26 @@ j2io[73] svcs n=0 IOProviderClass=AppleMultitouchSPI
 j2io[73] svcs n=0 IOProviderClass=AppleMultitouchDevice
 ```
 Terkait layar: `IOMobileFramebuffer`, `AppleM2ScalerCSCDriver`, `AppleARMBacklight` (properti `backlight-control`), `IOAcceleratorES` (GPU; tak ada -> CoreAnimation perlu jalur render CPU), `AppleCLPC`, `ApplePMGR`. Input: `AppleMultitouchSPI`/`AppleMultitouchDevice`. Lain-lain: `AppleKeyStore`, `IOPMPowerSource`, `AppleHDQGasGaugeControl`, `IOAESAccelerator`, `AppleBaseband`, `BSD Name=disk0` (butuh IOMedia).
+
+## 7. ABI iOS 12 hasil bongkar (2026-12-28, `scripts/dsc_lib_j2.py`; semua [observasi] dari disassembly dyld cache)
+**IOSurface (IOCoreSurfaceRoot, IOServiceOpen tipe 0), semua lewat `IOConnectCallMethod`** (BUKAN trap seperti iOS 16):
+| sel | arti | masuk | keluar |
+|---|---|---|---|
+| 0xd | batas | - | struct 0x18; u16 di +0x16 harus 1 (versi ABI); +0/+4 = mask alignment offset/bpr |
+| 0x13 | (init) kirim string serialisasi | struct | - |
+| 0 | create | scalar 0, struct = dict properti biner (`IOCFSerialize(.., 1)`) | struct hasil |
+| 1 | release | scalar [id] | - |
+| 2 | lock | struct 12 B {id, opsi, ?} | struct hasil (0xdd0 maks) |
+| 3 | unlock | struct 12 B | - |
+| 4 | lookup | scalar [id] | struct hasil |
+| 0x21 | lookup dari mach port | scalar [nama port] | struct hasil |
+| 0x22 | buat mach port | scalar [id] | scalar [nama port] |
+Struct hasil: header 0x50 B + n plane x 108 B (n>=1 utk panjang; klien menyalin `0x50+108*max(n,1)`), maks 32 plane (0xdd0). Header: +0 alamat data di task klien (u64),
++8 alamat halaman state (seed di state+0xc, use count +0x14), +0x18 id, +0x1c allocSize, +0x20 lebar, +0x24 tinggi, +0x28 bytes/baris, +0x2c offset data,
++0x30 pixelformat, +0x38 jumlah plane, +0x40 bytesPerElement (u16), +0x42 elementWidth, +0x43 elementHeight, +0x44 cacheMode, +0x4c subsampling.
+Plane (di +0x50 + 108*i): +0 lebar, +4 tinggi, +0xc offset, +0x10 bytes/baris, +0x14 ukuran, +0x18 bpe (u16), +0x1a ew, +0x1b eh, +0x54 flag kompresi.
+**IOMobileFramebuffer swap record (0x278 B = `IOConnectCallStructMethod(conn, 5, rec, 0x278)`; rec = handle+0x18):**
++0x40 id swap (diisi SwapBegin), +0x44+4l id IOSurface layer l (3 layer), +0x50+16l rect A (4 int; diduga src x,y,w,h), +0x80+4l valid(=1),
++0x8c+4l (=0), +0x98+16l rect B (4 int; diduga dst x,y,w,h), +0xc8 mask layer aktif, +0xd8+4l kode format/orientasi layer. SwapBegin = sel 4,
+scalar out [id]. [?] arti pasti rect A/B dan 3 layer cukup: dicatat di log `j2fb: swap ...` (24 swap pertama) utk koreksi.
+Implementasi: `ci/xnu4903/files/J2Display.cpp` + patch 4000 (boot-arg `j2_display=1`, `j2_fb_console=1` mempertahankan konsol teks di atas GUI).
