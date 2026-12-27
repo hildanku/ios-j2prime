@@ -17,6 +17,16 @@ if 'j2-halt' not in s:
 #if defined(ARM64_BOARD_CONFIG_MT6737T) /* j2-halt */
 extern int sync_internal(void);
 extern void vfs_unmountall(void);
+extern kern_return_t task_suspend_internal(task_t);
+static int
+j2_freeze_cb(proc_t p, void *arg)
+{
+	(void)arg;
+	if (p != kernproc && p->task != NULL) {
+		(void)task_suspend_internal(p->task);	/* bekukan: tanpa ini launchd SIGBUS saat vnode root dicabut -> panic 'initproc exited' sebelum unmount selesai (terbukti QEMU) */
+	}
+	return PROC_RETURNED;
+}
 static int j2_halt_event;
 static void
 j2_halt_thread(void *param, wait_result_t wr)
@@ -42,6 +52,9 @@ j2_halt_thread(void *param, wait_result_t wr)
 	 * Cukup: flush semua buffer (sync_internal) lalu vfs_unmountall (MNT_FORCE, termasuk root) -> HFS menulis VH dgn flag 'unmounted'. */
 	(void)sync_internal();
 	printf("j2halt: sync selesai\n");
+	proc_iterate(PROC_ALLPROCLIST, j2_freeze_cb, NULL, NULL, NULL);
+	printf("j2halt: semua tugas dibekukan\n");
+	(void)sync_internal();
 	vfs_unmountall();
 	printf("j2halt: unmount selesai (volume bersih)\n");
 	thread_terminate_self();
