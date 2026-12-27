@@ -558,3 +558,11 @@ Bagian 'STATUS SEKARANG' di `HANDOFF.md` ditulis ulang utk sesi baru (HOLD flash
 
 ## 2026-12-28 (uji HP #6, v2test)
 Ditulis: userdata=root-v2j.img (sha256 baca-balik cocok), cache=pack_h, boot=boot_m3h_main (md5 cocok). Hasil [observasi]: layar menampilkan uji warna benar (merah, hijau, biru, putih, 8 batang); root v2 rw + jurnal dibuat (`Initializing the journal`); HP kembali ke TWRP ~95 dtk, last_kmsg (7757 B) berhenti t~30 dtk saat tulis eMMC, tanpa panic/j2halt. Penyebab reset belum diketahui.
+
+## 2026-12-28 (sesi 8: ruang disk, golden v3, SpringBoard)
+- [observasi] `swapfile0` = 128 MiB (bukan 64), dibuat kernel dlm 2 mnt pertama; sumber utama 'ruang habis' (v2: 220 MiB -> 75 MiB bebas setelah 180 dtk).
+- Patch 3800 `j2_noswap=1` (vm_num_swap_files_config=0). CI 52154208393 (kernel `kernel-src/built/dl52154/kernel.release.mt6737t.unstripped`). QEMU: `j2: swapfile dimatikan`, TIDAK ada swapfile0, bebas 470 MiB setelah 240 dtk (golden 486 MiB). `j2_halt` bersih.
+- GOLDEN v3 `~/ipsw-j2-iphone6-1/root-v3j.img` (stage6 = stage5 minus model Vision, Ringtones, Wallpaper, MusicUISupport, Library/Audio, PingFang/Thonburi, app AppStore/FindMyiPhone/Health/Feedback/Diagnostics*/AdPlatformsDiagnostics/FieldTest/DemoApp; `--slack-mb 486 --journal-mb 8`): 7588920 sektor (3705,5 MiB, muat p29), bebas 124418 blok, sha256 659f94242729927fa92e79e142c99785be7644fe2e7c8457545583c89e9398b8. BELUM ditulis ke HP.
+- [observasi] boot 900 dtk (kernel final, swap nyala, v3): bebas 280 MiB; 11 `stacks-*.ips` (bug_type 288) bukan crash tetapi stackshot watchdog: 'X timed out connecting to identityservicesd' (accountsd, apsd, callservicesd, mediaserverd) dan 'ServiceManager bootstrap timeout'. identityservicesd hidup tapi tak menjawab (thread TH_WAIT).
+- [observasi] cfprefsd, notifyd, distnoted kini berjalan. backboardd hidup (thread coreanimation render-server ada). **SpringBoard di-spawn lalu keluar xstat=0x6 (SIGABRT)** ~ di awal boot; tak ada SpringBoard-*.ips (ReportCrash tak menulis). analyticsd: tak ada 'No space left' lagi di v3 (dugaan: akibat slack kecil lama).
+- Alasan abort SpringBoard BELUM diketahui: `j2_stderr` terbatas 220 baris global dan habis oleh pesan objc daemon lain. Patch 3200 diperluas: `j2_sepid=<pid>` (pid SpringBoard ~42 pada boot ini; cek `j2exec`). Build CI 52158348338 memuatnya.
