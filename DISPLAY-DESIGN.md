@@ -64,3 +64,68 @@ Data mentah (urut alamat): `/tmp/iomfb_calls.txt` dibuat ulang dgn `python3 -I s
    Swap = salin layer yg aktif (CPU) ke FB loader; vsync 60 Hz palsu lewat `sendAsyncResult64`.
 3. Uji bertahap: (a) `j2_fbtest` warna dari kernel; (b) teks konsol kernel terlihat; (c) `backboardd` berhenti abort; (d) SpringBoard.
 Patch 3600 (`j2_iotrace=1`) akan menunjukkan kelas IOKit lain yg diminta tetapi tak ada.
+
+## 6. Jejak pencarian layanan IOKit di QEMU (patch 3600, `j2_iotrace=1`, root-full31ro + kernel CI 52124024511) [observasi]
+`n=0` = layanan tak ada di kernel kita. pid berubah antar boot. Ring konsol 64 KB: baris awal bisa terpotong.
+```
+j2io[9] svcs n=0 IONameMatch=AppleFirmwareUpdateKext
+
+j2io[30] svc n=0 IOProviderClass=AppleKeyStore
+
+j2io[14] svc n=0 IOProviderClass=AppleHDQGasGaugeControl
+
+j2io[17] svcs n=0 IOPropertyMatch={IOReportLegendPublic=
+
+j2io[46] svc n=0 IONameMatch=mesa
+
+j2io[46] svc n=0 IOProviderClass=ApplePearlSEPDriver
+
+j2io[46] svcs n=0 IOProviderClass=IOMobileFramebuffer
+
+j2io[65] svc n=0 IONameMatch=marconi-bt
+
+j2io[65] svc n=0 IONameMatch=bluetooth
+
+j2io[56] svc n=0 IONameMatch=baseband
+
+j2io[63] svc n=0 IOProviderClass=AppleDiagnosticDataAccess
+
+j2io[63] svc n=0 IOProviderClass=AppleDiagnosticDataAccessReadOnly
+
+j2io[55] svc n=0 IOProviderClass=IOWatchDogTimer
+
+j2io[55] svc n=0 IOProviderClass=IOAcceleratorES
+
+j2io[55] svc n=0 IOProviderClass=AppleCLPC
+
+j2io[55] svc n=0 IOProviderClass=ApplePMGR
+
+j2io[55] svc n=0 IOProviderClass=AppleARMBacklightIOPropertyMatch={backlight-control=
+
+j2io[46] svc n=0 IOProviderClass=AppleM2ScalerCSCDriver
+
+j2io[46] svc n=0 IOPropertyMatch={backlight-control=
+
+j2io[55] svc n=0 IOProviderClass=IOPMPowerSourceIOPropertyMatch={BatteryInstalled=
+
+j2io[27] svc n=1 IOProviderClass=IOPlatformExpertDevice
+
+j2io[14] svc n=0 IOProviderClass=IOPMPowerSource
+
+j2io[14] svc n=0 IOProviderClass=IOAccessoryManagerIOPropertyMatch={IOAccessoryPrimaryDevicePort= 0x101
+
+j2io[83] svc n=0 IOProviderClass=IOAESAccelerator
+
+j2io[68] svc n=0 IOProviderClass=AppleBaseband
+
+j2io[68] svc n=0 IOProviderClass=AppleIPAppender
+
+j2io[29] svc n=0 IOProviderClass=IOServiceIOPropertyMatch={IOPMUBootErrorClear= 0x0
+
+j2io[92] svc n=0 BSD Name=disk0
+
+j2io[73] svcs n=0 IOProviderClass=AppleMultitouchSPI
+
+j2io[73] svcs n=0 IOProviderClass=AppleMultitouchDevice
+```
+Terkait layar: `IOMobileFramebuffer`, `AppleM2ScalerCSCDriver`, `AppleARMBacklight` (properti `backlight-control`), `IOAcceleratorES` (GPU; tak ada -> CoreAnimation perlu jalur render CPU), `AppleCLPC`, `ApplePMGR`. Input: `AppleMultitouchSPI`/`AppleMultitouchDevice`. Lain-lain: `AppleKeyStore`, `IOPMPowerSource`, `AppleHDQGasGaugeControl`, `IOAESAccelerator`, `AppleBaseband`, `BSD Name=disk0` (butuh IOMedia).
