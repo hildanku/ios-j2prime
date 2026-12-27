@@ -235,6 +235,7 @@ vblkioctl(__unused dev_t dev, u_long cmd, caddr_t data, __unused int flag, struc
 		*o = vcap_sectors * SECT / vsecsize;
 		break;
 	case DKIOCSYNCHRONIZECACHE:
+	case DKIOCSYNCHRONIZE:		/* dipakai jurnal HFS (hfs_journal.c); tulis eMMC sinkron, jadi cukup sukses */
 		break;
 	default:
 		error = ENOTTY;

@@ -121,6 +121,7 @@ def main():
     ap.add_argument('out'); ap.add_argument('src')
     ap.add_argument('--label', default='j2root'); ap.add_argument('--slack-mb', type=int, default=64)
     ap.add_argument('--mkdir', action='append', default=[])
+    ap.add_argument('--journal-mb', type=int, default=0, help='N>0: volume BERJURNAL (HFSJ): berkas .journal_info_block + .journal (N MiB) di root; kernel membuat header jurnal saat mount pertama (flag NeedInit) -> reset mendadak tak membuat volume kotor')
     ap.add_argument('--own', action='append', default=None, help='PREFIX=UID:GID (awalan terpanjang menang; default private/var/mobile=501:501). Pemilik asli APFS hilang saat ekstrak -> semua 0:0')
     ap.add_argument('--open-dir', action='append', default=None, help='PREFIX: folder di bawah awalan ini diberi mode |0777 (default private/var, private/tmp); pelonggaran sengaja utk bring-up (daemon non-root bisa menulis)')
     a = ap.parse_args()
@@ -153,6 +154,14 @@ def main():
                 entries.append((fid, nm, 'l' if stat.S_ISLNK(st.st_mode) else 'f', cid, p, st)); nfiles += 1
             else:
                 print('lewati (jenis tak didukung): %s' % p, file=sys.stderr)
+    jnl_bytes = a.journal_mb * 1024 * 1024
+    if a.journal_mb:   # berkas jurnal sungguhan di root sumber (isi nol); JIB ditulis ulang setelah alokasi extent diketahui
+        for nm_, sz_ in (('.journal_info_block', BS), ('.journal', jnl_bytes)):
+            pth = os.path.join(src, nm_)
+            if os.path.lexists(pth) and not os.path.isfile(pth):
+                sys.exit('%s bukan berkas biasa' % pth)
+            with open(pth, 'ab') as fz:
+                fz.truncate(sz_)
     walk(src, 2)
 
     # --- tata letak: blok 0 = boot+VH; lalu alokasi, extents, catalog, data; blok terakhir = VH cadangan ---
@@ -220,6 +229,12 @@ def main():
         elif k == 'l':
             tgt = os.readlink(p).encode()
             extmap[cid] = (cur, 1, len(tgt)); cur += 1
+    jib_blk = jnl_blk = None
+    if a.journal_mb:
+        for parent_, nm_, k_, cid_, p_, st_ in entries:
+            if parent_ == 2 and k_ == 'f' and nm_ == '.journal_info_block': jib_blk = extmap[cid_][0]
+            if parent_ == 2 and k_ == 'f' and nm_ == '.journal': jnl_blk = extmap[cid_][0]
+        assert jib_blk and jnl_blk, 'berkas jurnal tak ditemukan di root'
     cat, cat_nodes2 = catalog(extmap)
     assert len(cat) == len(cat0), 'ukuran catalog berubah'
     used_end = cur
@@ -237,6 +252,8 @@ def main():
     img.seek(ext_start * BS); img.write(ext_tree)
     img.seek(cat_start * BS); img.write(cat)
     for parent, nm, k, cid, p, st in entries:
+        if a.journal_mb and parent == 2 and nm in ('.journal_info_block', '.journal'):
+            continue
         if k == 'f' and st.st_size:
             img.seek(extmap[cid][0] * BS)
             with open(p, 'rb') as f:
@@ -246,12 +263,16 @@ def main():
                     img.write(chunk)
         elif k == 'l':
             img.seek(extmap[cid][0] * BS); img.write(os.readlink(p).encode())
+    if a.journal_mb:
+        # JournalInfoBlock (big-endian): flags=InFS(1)|NeedInit(4), device_signature[8]=0, offset, size; sisa nol (hfs_format.h)
+        jib = be('I', 0x5) + b'\0' * 32 + be('QQ', jnl_blk * BS, jnl_bytes)
+        img.seek(jib_blk * BS); img.write(jib + b'\0' * (BS - len(jib)))
     # Volume Header (offset 1024) + cadangan (1024 B sebelum akhir)
     vh = bytearray(512)
     vh[0:4] = b'HX' + be('H', 5)
-    vh[4:8] = be('I', 0x100)                          # kHFSVolumeUnmounted
-    vh[8:12] = b'10.0'
-    vh[12:16] = be('I', 0)
+    vh[4:8] = be('I', 0x100 | (0x2000 if a.journal_mb else 0))   # kHFSVolumeUnmounted (+ kHFSVolumeJournaled)
+    vh[8:12] = b'HFSJ' if a.journal_mb else b'10.0'
+    vh[12:16] = be('I', jib_blk if a.journal_mb else 0)
     vh[16:32] = be('IIII', now, now, 0, now)
     vh[32:36] = be('I', nfiles); vh[36:40] = be('I', nfolders)
     vh[40:44] = be('I', BS); vh[44:48] = be('I', total_blocks); vh[48:52] = be('I', free_blocks)

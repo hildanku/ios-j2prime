@@ -492,6 +492,7 @@ emioctl(__unused dev_t dev, u_long cmd, caddr_t data, __unused int flag, struct 
 		*o = win_len * SECT / vsecsize;
 		break;
 	case DKIOCSYNCHRONIZECACHE:
+	case DKIOCSYNCHRONIZE:		/* dipakai jurnal HFS (hfs_journal.c); tulis eMMC sinkron, jadi cukup sukses */
 		break;
 	default:
 		error = ENOTTY;
