@@ -55,6 +55,9 @@ def product_node(path, ph):
     raise SystemExit(f'{path}: tidak ada node product')
 
 
+TIMEBASE_ADT = TIMEBASE      # nilai 'timebase-frequency' di ADT (xnu rtclock memakainya utk konversi tick->ns)
+if '--timebase' in sys.argv:  # HP: counter nyata ~26 MHz walau CNTFRQ=13 MHz (uji HP #4: t kernel 902 dtk vs ~450-500 dtk nyata)
+    TIMEBASE_ADT = int(sys.argv[sys.argv.index('--timebase') + 1], 0)
 if '--qemu' in sys.argv:      # hanya untuk scripts/qemu-j2.py: GIC virt; boot-arg gicd_off=0 gicc_off=0x10000
     SOC_BASE = GIC_BASE = CPUXGPT = APXGPT = UART0 = MSDC0 = WDT = 0x08000000
     GIC_SIZE = 0x20000
@@ -84,7 +87,7 @@ def build(product=None, seed=None, ramdisk=None):
             ('reg', u32(c)),                              # [OBS] reg DT Linux 0..3 = MPIDR Aff0 (MPIDR boot = 0x80000000)
             ('cpu-id', u32(c)),
             ('state', cstr('running' if c == 0 else 'stopped')),
-            ('timebase-frequency', u32(TIMEBASE)),
+            ('timebase-frequency', u32(TIMEBASE_ADT)),
             ('clock-frequency', u32(CPU_HZ)),
             ('bus-frequency', u32(CPU_HZ // 4)),         # [GUESS]
             ('memory-frequency', u32(CPU_HZ // 2)),      # [GUESS]
