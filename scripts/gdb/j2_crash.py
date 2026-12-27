@@ -10,7 +10,7 @@ def rd(a,l):
     except Exception: return None
 gdb.execute("hbreak *%#x"%ET)
 n=0
-while n<34:
+while n<12:
     gdb.execute("continue")
     exc=u("$x0"); cp=u("$x1"); cnt=u("$x2"); th=u("$x3")
     codes=rd(cp,16); c=struct.unpack('<2Q',codes) if codes else (None,None)

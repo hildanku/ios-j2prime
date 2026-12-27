@@ -45,20 +45,27 @@ XC=libdispatch/xcodeconfig/libfirehose_kernel.xcconfig
 sed -i.bak 's|^#include "<DEVELOPER_DIR>|#include? "<DEVELOPER_DIR>|' libdispatch/xcodeconfig/*.xcconfig
 sed -i.bak 's|$(SDKROOT)/System/Library/Frameworks/Kernel.framework/PrivateHeaders|$(FAKEROOT_DIR)/System/Library/Frameworks/Kernel.framework/PrivateHeaders|g; s|$(SDKROOT)/usr/local/include|$(FAKEROOT_DIR)/usr/local/include|g' "$XC"
 echo "=== libfirehose_kernel"; (cd libdispatch && env LD="$(xcrun -find clang)" LDPLUSPLUS="$(xcrun -find clang++)" \
-  xcodebuild install -target libfirehose_kernel -sdk macosx ARCHS=arm64 VALID_ARCHS=arm64 OBJROOT="$W/build/fh.obj" SYMROOT="$W/build/fh.sym" DSTROOT="$FAKEROOT" FAKEROOT_DIR="$FAKEROOT" > "$W/libfirehose.log" 2>&1; echo "libfirehose rc=$?"; tail -n 8 "$W/libfirehose.log")
+  xcodebuild install -target libfirehose_kernel -sdk macosx ARCHS=arm64 VALID_ARCHS=arm64 GCC_PREPROCESSOR_DEFINITIONS="KERNEL=1 DISPATCH_USE_DTRACE=0 __DARWIN_NON_CANCELABLE=1" GCC_TREAT_WARNINGS_AS_ERRORS=NO OBJROOT="$W/build/fh.obj" SYMROOT="$W/build/fh.sym" DSTROOT="$FAKEROOT" FAKEROOT_DIR="$FAKEROOT" > "$W/libfirehose.log" 2>&1; echo "libfirehose rc=$?"; tail -n 8 "$W/libfirehose.log")
 FH=$FAKEROOT/usr/local/lib/kernel; ls -la "$FH" 2>&1 | head; [ -f "$FH/liblibfirehose_kernel.a" ] && mv "$FH/liblibfirehose_kernel.a" "$FH/libfirehose_kernel.a"
+# xcconfig bawaan libdispatch memberi -DFIREHOSE_SERVER=1 pd target kernel -> prototipe/inline firehose_buffer_* tersembunyi (galat 'undeclared function'); ditimpa di atas.
+[ -f "$FH/libfirehose_kernel.a" ] && REALLIB=1 || REALLIB=0; echo "REALLIB=$REALLIB"
+if [ "${FIREHOSE_ONLY:-0}" = 1 ]; then
+  echo "== FIREHOSE_ONLY: errors=$(grep -c 'error:' "$W/libfirehose.log")"; grep -E 'error:' "$W/libfirehose.log" | sed -E 's|^.*/work/||' | sort -u | head -30
+  for A in $(find "$FAKEROOT/usr/local/lib/kernel" -name '*.a' 2>/dev/null); do echo "== $A"; ar t "$A"; nm -g "$A" 2>/dev/null | grep -E ' [TDSB] ' | head -60; done
+  exit 0
+fi
 cd "$W/xnu"
 COMMON+=(LDFLAGS_KERNEL_SDK="-L$FH")
 # libfirehose_kernel asli sulit dibangun dengan Xcode modern; cadangan: perpustakaan stub (os_log kernel nonaktif) yang
 # diisi otomatis dari daftar simbol "Undefined" saat link.
 mkstub() {   # $1 = berkas daftar simbol
   mkdir -p "$FH"; { echo '/* stub libfirehose_kernel: semua fungsi kosong */'; while read -r n; do echo "long $n(void) { return 0; }"; done < "$1"; echo 'long __firehose_stub_dummy(void) { return 0; }'; } > "$W/fh_stub.c"
-  xcrun clang -arch arm64 -mkernel -nostdinc -O1 -c "$W/fh_stub.c" -o "$W/fh_stub.o" && rm -f "$FH/libfirehose_kernel.a" && ar rcs "$FH/libfirehose_kernel.a" "$W/fh_stub.o"
+  xcrun clang -arch arm64 -mkernel -nostdinc -O1 -c "$W/fh_stub.c" -o "$W/fh_stub.o" && { [ "${REALLIB:-0}" = 1 ] || rm -f "$FH/libfirehose_kernel.a"; ar rcs "$FH/libfirehose_kernel.a" "$W/fh_stub.o"; }
 }
 [ -f "$FH/libfirehose_kernel.a" ] || { echo "== pakai stub libfirehose_kernel"; : > "$W/fh_syms.txt"; mkstub "$W/fh_syms.txt"; STUBLIB=1; }
 echo "=== build"; make -k VERBOSE=YES "${COMMON[@]}" > "$W/build.log" 2>&1; RC=$?; echo "build rc=$RC"
 for i in 1 2 3; do   # lengkapi stub dari simbol yang belum terdefinisi, lalu link ulang
-  [ "${STUBLIB:-0}" = 1 ] && [ $RC -ne 0 ] && grep -q 'Undefined symbols' "$W/build.log" || break
+  { [ "${STUBLIB:-0}" = 1 ] || [ "${REALLIB:-0}" = 1 ]; } && [ $RC -ne 0 ] && grep -q 'Undefined symbols' "$W/build.log" || break
   grep -E '^  "_[A-Za-z0-9_]+", referenced from' "$W/build.log" | sed -E 's/^  "_([A-Za-z0-9_]+)".*/\1/' | sort -u > "$W/fh_syms.txt"
   echo "== stub pass $i: $(wc -l < "$W/fh_syms.txt") simbol"; head -40 "$W/fh_syms.txt"
   mkstub "$W/fh_syms.txt"; make -k VERBOSE=YES "${COMMON[@]}" > "$W/build$i.log" 2>&1; RC=$?; echo "relink rc=$RC"; cp "$W/build$i.log" "$W/build.log"

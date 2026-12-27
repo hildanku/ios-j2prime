@@ -9,6 +9,9 @@ on:
       kernel_config:
         description: RELEASE / DEVELOPMENT / DEBUG
         default: RELEASE
+      firehose_only:
+        description: "1 = hanya bangun libfirehose_kernel lalu berhenti (cepat, utk iterasi)"
+        default: "0"
 
 jobs:
   build:
@@ -26,6 +29,7 @@ jobs:
         env:
           MACHINE_CONFIG: ${{ inputs.machine_config }}
           KERNEL_CONFIG: ${{ inputs.kernel_config }}
+          FIREHOSE_ONLY: ${{ inputs.firehose_only }}
         run: |
           set -o pipefail
           bash ci/xnu4903/build.sh 2>&1 | tee build-summary.txt
