@@ -32,3 +32,7 @@ launchd, dyld, shared cache, xpcd_cache.dylib, /sbin (fsck, mount, ...), /usr/li
 ## Catatan
 - Layar QEMU hanya menampilkan log kernel awal (video console berhenti setelah `mig_table_max_displ`); output sesudahnya hanya di ramoops (`console.txt`).
 - Jangan commit apa pun dari `~/ipsw-j2-iphone6-1/`. `kernel-src/built/*` di-gitignore.
+
+
+## Catatan penting: sumber layanan launchd
+launchd membaca definisi LaunchDaemons dari `System/Library/Caches/com.apple.xpcd/xpcd_cache.dylib` (WAJIB ada, kalau tidak: panic 'No service cache'). Mengubah/menambah plist di `System/Library/LaunchDaemons` TIDAK mengubah layanan yang dimuat. Untuk mengubah layanan harus mengubah cache atau launchd.
