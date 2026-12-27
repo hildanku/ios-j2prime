@@ -917,6 +917,7 @@ AppleCLCD::removeClient(IOMobileFramebufferUserClient *c)
 }
 
 static uint32_t j2_swaps_logged;
+extern "C" void j2_sb_release(void);
 
 void
 AppleCLCD::swap(const uint8_t *rec)
@@ -1103,6 +1104,7 @@ IOMobileFramebufferUserClient::externalMethod(uint32_t selector, IOExternalMetho
 		outCount = 2;
 		break;
 	case 0x48:
+		j2_sb_release();    /* patch 4100: backboardd sudah mengaktifkan notifikasi -> lepas SpringBoard yang dibekukan */
 		if (args->scalarInputCount >= 3 && args->scalarInput[2] < J2_NOTIFY_TYPES) {
 			uint32_t t = (uint32_t)args->scalarInput[2];
 			IOLockLock(fFB->fFLock);
