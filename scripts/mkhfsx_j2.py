@@ -43,14 +43,18 @@ def pad2(b):
     return b + (b'\0' if len(b) & 1 else b'')
 
 
-def build_btree(records, max_key, attrs, cmp_type, nodes_for_empty=1):
-    """records: daftar (key_bytes, data_bytes) terurut. Kembalikan (bytes, totalNodes)."""
+def build_btree(records, max_key, attrs, cmp_type, nodes_for_empty=1, fill=1.0, spare=(0, 0.0)):
+    """records: daftar (key_bytes, data_bytes) terurut. Kembalikan (bytes, totalNodes).
+    fill  = batas isi tiap node (0..1); <1 menyisakan ruang agar penyisipan tak langsung memecah node.
+    spare = (min_node, pecahan): node KOSONG tambahan (ditandai bebas di bitmap, freeNodes di header). Tanpa ini B-tree penuh dan kernel
+            harus memperpanjang berkas B-tree saat membuat berkas/folder baru -> gagal ENOSPC (mis. analyticsd: create_directory)."""
+    LIMIT = int(NODE * fill)
     def rec_size(k, d):
         return len(pad2(k)) + len(d)
     leaves, cur, used = [], [], 14 + 2
     for k, d in records:
         s = rec_size(k, d) + 2
-        if cur and used + s > NODE:
+        if cur and used + s > LIMIT:
             leaves.append(cur); cur, used = [], 14 + 2
         cur.append((k, d)); used += s
     if cur:
@@ -82,7 +86,7 @@ def build_btree(records, max_key, attrs, cmp_type, nodes_for_empty=1):
         for k, no in level:
             r = (k, be('I', no))
             s = rec_size(*r) + 2
-            if cur and used + s > NODE:
+            if cur and used + s > LIMIT:
                 grouped.append(cur); cur, used = [], 14 + 2
             cur.append(r); used += s
         if cur:
@@ -93,13 +97,15 @@ def build_btree(records, max_key, attrs, cmp_type, nodes_for_empty=1):
             nodes.append(mknode(0, height, recs, no + 1 if i + 1 < len(grouped) else 0, no - 1 if i else 0))
             level.append((recs[0][0], no))
     root = level[0][1] if level else 0
-    total = max(len(nodes), nodes_for_empty)
+    used_nodes = max(len(nodes), nodes_for_empty)
+    nspare = max(spare[0], int(used_nodes * spare[1]))
+    total = used_nodes + nspare
     hdr = bytearray(NODE)
     hdr[0:14] = be('IIbBHH', 0, 0, 1, 0, 3, 0)
     hdr[14:14 + 106] = be('HIIIIHHIIHIBBI', height if leaves else 0, root, len(records), first_leaf, last_leaf, NODE, max_key,
-                         total, 0, 0, NODE, 0, cmp_type, attrs) + b'\0' * 64
+                         total, nspare, 0, NODE, 0, cmp_type, attrs) + b'\0' * 64
     mapoff = 14 + 106 + 128
-    for i in range(total):
+    for i in range(used_nodes):
         hdr[mapoff + i // 8] |= 0x80 >> (i % 8)
     offs = [14, 14 + 106, 14 + 106 + 128, NODE - 8]
     for i, o in enumerate(offs):
@@ -178,10 +184,10 @@ def main():
                 recs.append((ckey(cid, ''), thread(4, parent, nm)))
         recs.sort(key=lambda r: (struct.unpack('>I', r[0][2:6])[0],
                                  struct.unpack('>%dH' % struct.unpack('>H', r[0][6:8])[0], r[0][8:])))
-        return build_btree(recs, 516, 0x6, 0xBC)
+        return build_btree(recs, 516, 0x6, 0xBC, fill=0.7, spare=(128, 0.5))
     cat0, cat_nodes = catalog({})
     cat_blocks = len(cat0) // BS
-    ext_blocks = 1                                    # extents overflow: hanya header node
+    ext_blocks = 16                                   # extents overflow: header + 15 node kosong (siap dipakai tanpa memperpanjang berkas)
     est_total = 1 + 1 + ext_blocks + cat_blocks + data_blocks + a.slack_mb * 1024 * 1024 // BS + 2
     alloc_blocks = ((est_total + 7) // 8 + BS - 1) // BS
     total_blocks = est_total + alloc_blocks
@@ -211,7 +217,7 @@ def main():
     for i in range(used_end): setbit(i)
     setbit(total_blocks - 1)
     img.seek(alloc_start * BS); img.write(bm)
-    ext_tree, _ = build_btree([], 10, 0x2, 0, nodes_for_empty=1)
+    ext_tree, _ = build_btree([], 10, 0x2, 0, nodes_for_empty=1, spare=(15, 0.0))
     img.seek(ext_start * BS); img.write(ext_tree)
     img.seek(cat_start * BS); img.write(cat)
     for parent, nm, k, cid, p, st in entries:
