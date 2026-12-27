@@ -12,6 +12,7 @@ if 'j2-heartbeat' not in s:
     fn = r'''
 #if defined(ARM64_BOARD_CONFIG_MT6737T) /* j2-heartbeat */
 extern uint64_t mach_absolute_time(void);
+extern void thread_terminate_self(void);   /* di thread.h hanya utk MACH_KERNEL_PRIVATE */
 static int j2_hb_event;
 static void
 j2_hb_thread(void *param, wait_result_t wr)
