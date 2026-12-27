@@ -121,7 +121,14 @@ def main():
     ap.add_argument('out'); ap.add_argument('src')
     ap.add_argument('--label', default='j2root'); ap.add_argument('--slack-mb', type=int, default=64)
     ap.add_argument('--mkdir', action='append', default=[])
+    ap.add_argument('--own', action='append', default=None, help='PREFIX=UID:GID (awalan terpanjang menang; default private/var/mobile=501:501). Pemilik asli APFS hilang saat ekstrak -> semua 0:0')
+    ap.add_argument('--open-dir', action='append', default=None, help='PREFIX: folder di bawah awalan ini diberi mode |0777 (default private/var, private/tmp); pelonggaran sengaja utk bring-up (daemon non-root bisa menulis)')
     a = ap.parse_args()
+    owners = []
+    for r in (a.own if a.own is not None else ['private/var/mobile=501:501']):
+        pre, ug = r.split('='); u, g = ug.split(':'); owners.append((pre.strip('/'), int(u), int(g)))
+    owners.sort(key=lambda t: -len(t[0]))
+    opens = [x.strip('/') for x in (a.open_dir if a.open_dir is not None else ['private/var', 'private/tmp'])]
     src = os.path.abspath(a.src)
     for d in a.mkdir:
         os.makedirs(os.path.join(src, d), exist_ok=True)
@@ -158,13 +165,22 @@ def main():
     # catalog dibangun dulu dengan blok data sementara 0 untuk menaksir ukuran -> bangun dua kali
     def catalog(extmap):
         recs = []
-        def perms(st, mode):
-            return be('IIBBHI', 0, 0, 0, 0, mode, 0)
+        def under(rel, pre):
+            return rel == pre or rel.startswith(pre + '/')
+        def perms(st, mode, p=None):
+            rel = os.path.relpath(p, src) if p else '.'
+            uid = gid = 0
+            for pre, u, g in owners:
+                if under(rel, pre):
+                    uid, gid = u, g; break
+            if stat.S_ISDIR(mode) and any(under(rel, o) for o in opens):
+                mode |= 0o777
+            return be('IIBBHI', uid, gid, 0, 0, mode, 0)
         rootst = os.stat(src)
         vol = a.label
-        def folder(fid, valence, st):
+        def folder(fid, valence, st, p=None):
             mode = stat.S_IFDIR | (stat.S_IMODE(st.st_mode) | 0o755)
-            return (be('hHII', 1, 2, valence, fid) + be('IIIII', now, now, now, now, 0) + perms(st, mode) +
+            return (be('hHII', 1, 2, valence, fid) + be('IIIII', now, now, now, now, 0) + perms(st, mode, p) +
                     b'\0' * 32 + be('II', 0, 0))
         def thread(kind, parent, name):
             return be('hHI', kind, 0, parent) + uname(name)
@@ -172,13 +188,13 @@ def main():
         recs.append((ckey(2, ''), thread(3, 1, vol)))
         for parent, nm, k, cid, p, st in entries:
             if k == 'd':
-                recs.append((ckey(parent, nm), folder(cid, folders[cid], st)))
+                recs.append((ckey(parent, nm), folder(cid, folders[cid], st, p)))
                 recs.append((ckey(cid, ''), thread(3, parent, nm)))
             else:
                 start, nb, size = extmap.get(cid, (0, 0, 0))
                 mode = (stat.S_IFLNK | 0o755) if k == 'l' else (stat.S_IFREG | stat.S_IMODE(st.st_mode))
                 finder = (b'slnk' + b'rhap' + b'\0' * 8) if k == 'l' else b'\0' * 16
-                body = (be('hHII', 2, 2, 0, cid) + be('IIIII', now, now, now, now, 0) + perms(st, mode) +
+                body = (be('hHII', 2, 2, 0, cid) + be('IIIII', now, now, now, now, 0) + perms(st, mode, p) +
                         finder + b'\0' * 16 + be('II', 0, 0) + forkdata(size, start, nb) + forkdata(0, 0, 0))
                 recs.append((ckey(parent, nm), body))
                 recs.append((ckey(cid, ''), thread(4, parent, nm)))
