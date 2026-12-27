@@ -43,6 +43,7 @@ extern dev_t j2_vblk_lookup(void);	/* dari j2_vblk.c (selalu terkompilasi); dipa
 #define MSDC_INT       0x0c		/* emmc.h:12; tulis-1-untuk-hapus (dipakai begitu di emmc.h:53,61,82,90) */
 #define MSDC_FIFOCS    0x14		/* emmc.h:14; byte terisi = bit[7:0]; bit31 = clear */
 #define MSDC_RXDATA    0x1c		/* emmc.h:15 */
+#define MSDC_TXDATA    0x18		/* ASUMSI A9 (tulis): offset TX FIFO = 0x18 (pasangan RXDATA 0x1c, spt driver Linux mtk-sd; BELUM terbukti di HP) */
 #define SDC_CFG        0x30		/* emmc.h:16 (hanya dibaca untuk log) */
 #define SDC_CMD        0x34		/* emmc.h:17 */
 #define SDC_ARG        0x38		/* emmc.h:18 */
@@ -63,6 +64,9 @@ extern dev_t j2_vblk_lookup(void);	/* dari j2_vblk.c (selalu terkompilasi); dipa
 	((cmd) | ((rsp) << 7) | ((dtyp) << 11) | ((rw) << 13) | ((len) << 16) | ((stop) << 14))
 #define CMD13_RAW      CMD_RAW(13, 1, 0, 0, 0, 0)	/* = 0x8d */
 #define CMD17_RAW      CMD_RAW(17, 1, 1, 0, 512, 0)	/* = 0x2000891 (diverifikasi LOG.md:294) */
+#define CMD24_RAW      CMD_RAW(24, 1, 1, 1, 512, 0)	/* = 0x2002898; ASUMSI A9: bit13 = arah tulis (tata letak sama dgn CMD17, rw=1) */
+#define R1_ERRMASK     0xfff80000u		/* bit galat status kartu (JEDEC: bit 31..19) */
+#define FIFO_TXCNT(x)  (((x) >> 16) & 0xff)	/* ASUMSI A9: TX count = FIFOCS[23:16] (mtk-sd) */
 #define EM_RCA_ARG     0x10000u		/* RCA=1 << 16; terbukti: CMD13 arg ini -> R1=0x900 (LOG.md:297,324) */
 #define R1_STATE(r)    (((r) >> 9) & 0xf)
 #define R1_STATE_TRAN  4		/* 0x900 -> state 4 (tran) */
@@ -95,6 +99,10 @@ static dev_t vbdev = -1;
 static lck_mtx_t *elock;
 static uint32_t sbuf[SECT / 4] __attribute__((aligned(64)));	/* satu sektor; dipakai di bawah elock */
 static uint32_t kick_cnt;
+static int erw;					/* 1 = penulisan diizinkan (boot-arg j2_emmc_rw=1), selalu hanya di dalam jendela */
+static int ewverify = 1;			/* baca-balik tiap sektor yg ditulis (boot-arg j2_emmc_wv=0 mematikan) */
+static uint32_t wlog_cnt;			/* batasi log tulis */
+static uint32_t vbuf[SECT / 4] __attribute__((aligned(64)));	/* sektor baca-balik utk verifikasi tulis */
 
 static inline uint32_t mr(uint32_t off) { return *(volatile uint32_t *)(mbase + off); }
 static inline void mw(uint32_t off, uint32_t v) { *(volatile uint32_t *)(mbase + off) = v; }
@@ -204,6 +212,146 @@ out:
 	return e;
 }
 
+/*
+ * CMD24 satu sektor 512 B (PIO). 0 = ok; -5 CRC data; -110 timeout data; -2 FIFO TX tak kosong; -7 galat R1; >0 kode em_cmd.
+ * Urutan mengikuti pola baca terbukti + driver Linux mtk-sd (ASUMSI A9): CFG|=PIO, FIFO clear, BLK_NUM=1, CMD24 (arg=LBA),
+ * isi TX FIFO 4 x 128 B (tunggu TXCNT==0 tiap batch), tunggu XFER (bit12), lalu CMD13 sampai kartu kembali 'tran'+READY.
+ * Penjaga: LBA HARUS di dalam jendela [win_off, win_off+win_len) (cek ganda di sini selain di strategy).
+ */
+static int
+em_write1(uint64_t lba, const uint32_t *buf)
+{
+	uint32_t g, resp = 0, st, i, k;
+	int e = 0;
+	boolean_t ints;
+
+	if (!erw || lba < win_off || lba >= win_off + win_len) {
+		return EPERM;
+	}
+	ints = ml_set_interrupts_enabled(FALSE);
+	mw(MSDC_CFG, mr(MSDC_CFG) | CFG_PIO);
+	mw(MSDC_FIFOCS, mr(MSDC_FIFOCS) | FIFO_CLR);
+	g = SPIN_SHORT;
+	while (mr(MSDC_FIFOCS) & FIFO_CLR) {
+		if (!--g) {
+			break;
+		}
+	}
+	mw(SDC_BLK_NUM, 1);
+	e = em_cmd(CMD24_RAW, (uint32_t)lba, &resp);
+	if (e) {
+		goto out;
+	}
+	if (resp & R1_ERRMASK) {
+		printf("j2_emmc: CMD24 R1 galat %#x (LBA %llu)\n", resp, lba);
+		e = -7;
+		goto out;
+	}
+	for (k = 0; k < 4; k++) {			/* 4 x 128 B */
+		g = SPIN_DATA;
+		while (FIFO_TXCNT(mr(MSDC_FIFOCS)) != 0) {
+			st = mr(MSDC_INT);
+			if (st & INT_DATCRC) {
+				mw(MSDC_INT, st);
+				e = -5;
+				goto out;
+			}
+			if (st & INT_DATTMO) {
+				mw(MSDC_INT, st);
+				e = -110;
+				goto out;
+			}
+			if (!--g) {
+				e = -2;
+				goto out;
+			}
+		}
+		for (i = 0; i < 32; i++) {
+			mw(MSDC_TXDATA, buf[k * 32 + i]);
+		}
+	}
+	g = SPIN_DATA;
+	for (;;) {					/* tunggu selesai transfer / galat */
+		st = mr(MSDC_INT);
+		if (st & INT_DATCRC) {
+			mw(MSDC_INT, st);
+			e = -5;
+			goto out;
+		}
+		if (st & INT_DATTMO) {
+			mw(MSDC_INT, st);
+			e = -110;
+			goto out;
+		}
+		if (st & INT_XFER) {
+			break;
+		}
+		if (!--g) {
+			e = -2;
+			goto out;
+		}
+	}
+	mw(MSDC_INT, 0xffffffffu);
+out:
+	ml_set_interrupts_enabled(ints);
+	if (e) {
+		return e;
+	}
+	/* kartu memprogram: tunggu kembali 'tran' + READY_FOR_DATA (interupsi CPU boleh menyala di sini) */
+	for (g = 0; g < 400000; g++) {
+		resp = 0;
+		e = em_cmd(CMD13_RAW, EM_RCA_ARG, &resp);
+		if (!e && (resp & 0x100) && R1_STATE(resp) == R1_STATE_TRAN) {
+			return 0;
+		}
+		if (e) {
+			return e;
+		}
+	}
+	printf("j2_emmc: kartu tak kembali tran setelah tulis LBA %llu (R1=%#x)\n", lba, resp);
+	return -110;
+}
+
+/* tulis satu sektor + (opsional) baca-balik & bandingkan; coba ulang sekali; tandai macet bila gagal beruntun */
+static int
+em_write_sector(uint64_t lba, const uint32_t *buf)
+{
+	int e = 0, t;
+
+	if (edead) {
+		return EIO;
+	}
+	for (t = 0; t <= RETRY_PER_SECTOR; t++) {
+		e = em_write1(lba, buf);
+		if (!e && ewverify) {
+			e = em_read1((uint32_t)lba, vbuf);
+			if (!e && bcmp(buf, vbuf, SECT)) {
+				printf("j2_emmc: VERIFIKASI TULIS GAGAL LBA %llu\n", lba);
+				e = -9;
+			}
+		}
+		if (!e) {
+			econsec_fail = 0;
+			if (rgubase && !(++kick_cnt & 63)) {
+				*(volatile uint32_t *)(rgubase + RGU_WDT_RST) = RGU_KICK_VAL;
+			}
+			if (wlog_cnt < 8) {
+				printf("j2_emmc: tulis LBA %llu ok\n", lba);
+				wlog_cnt++;
+			}
+			return 0;
+		}
+		printf("j2_emmc: galat TULIS LBA %llu kode %d (INT=%#x FIFO=%#x STS=%#x)\n", lba, e, mr(MSDC_INT), mr(MSDC_FIFOCS), mr(SDC_STS));
+		mw(MSDC_INT, 0xffffffffu);
+		mw(MSDC_FIFOCS, mr(MSDC_FIFOCS) | FIFO_CLR);
+	}
+	if (++econsec_fail >= MAX_CONSEC_FAIL) {
+		edead = 1;
+		printf("j2_emmc: %d kegagalan beruntun; perangkat ditandai macet (I/O berikutnya EIO tanpa menyentuh MMIO)\n", econsec_fail);
+	}
+	return EIO;
+}
+
 /* satu sektor dengan LBA absolut; coba ulang sekali (ASUMSI A6) dan tandai macet bila gagal beruntun */
 static int
 em_read_sector(uint64_t lba, uint32_t *buf)
@@ -247,7 +395,7 @@ emstrategy(struct buf *bp)
 		return;
 	}
 	buf_setresid(bp, buf_count(bp));
-	if (!(buf_flags(bp) & B_READ)) {		/* TIDAK ADA penulisan: tolak sebelum menyentuh apa pun */
+	if (!(buf_flags(bp) & B_READ) && !erw) {	/* baca-saja kecuali j2_emmc_rw=1: tolak sebelum menyentuh apa pun */
 		buf_seterror(bp, EROFS);
 		buf_biodone(bp);
 		return;
@@ -277,9 +425,18 @@ emstrategy(struct buf *bp)
 	while (done < total && !err) {
 		uint32_t chunk = (uint32_t)MIN(total - done, (uint64_t)SECT);
 		uint64_t rel = (off + done) / SECT;	/* sektor relatif jendela; off kelipatan 512 */
-		err = em_read_sector(win_off + rel, sbuf);
-		if (!err) {
-			bcopy(sbuf, vaddr + done, chunk);
+		if (!(buf_flags(bp) & B_READ)) {
+			if (chunk != SECT) {
+				err = EINVAL;		/* tulis hanya kelipatan 512 B */
+			} else {
+				bcopy(vaddr + done, sbuf, SECT);
+				err = em_write_sector(win_off + rel, sbuf);
+			}
+		} else {
+			err = em_read_sector(win_off + rel, sbuf);
+			if (!err) {
+				bcopy(sbuf, vaddr + done, chunk);
+			}
 		}
 		done += chunk;
 	}
@@ -329,7 +486,7 @@ emioctl(__unused dev_t dev, u_long cmd, caddr_t data, __unused int flag, struct 
 		vsecsize = *f;
 		break;
 	case DKIOCISWRITABLE:
-		*f = 0;			/* baca-saja */
+		*f = erw ? 1 : 0;	/* baca-saja kecuali j2_emmc_rw=1 */
 		break;
 	case DKIOCGETBLOCKCOUNT:
 		*o = win_len * SECT / vsecsize;
@@ -398,7 +555,7 @@ int
 j2_emmc_register(void)
 {
 	int arg = 0;
-	uint32_t a_off = 0, a_len = 0, a_wdt = 0, a_st = 0;
+	uint32_t a_off = 0, a_len = 0, a_wdt = 0, a_st = 0, a_rw = 0, a_wv = 1, a_wt = 0;
 	uint32_t r1 = 0;
 	int e;
 	lck_grp_t *grp;
@@ -444,6 +601,25 @@ j2_emmc_register(void)
 		return -1;
 	}
 
+	if (PE_parse_boot_argn("j2_emmc_rw", &a_rw, sizeof(a_rw)) && a_rw) {
+		erw = 1;
+		PE_parse_boot_argn("j2_emmc_wv", &a_wv, sizeof(a_wv));
+		ewverify = a_wv ? 1 : 0;
+		printf("j2_emmc: PENULISAN DIIZINKAN di jendela (verifikasi baca-balik %s)\n", ewverify ? "aktif" : "mati");
+	}
+	/* Uji tulis aman opsional (butuh j2_emmc_rw=1): baca sektor relatif N-1, tulis ISI YANG SAMA, baca-balik, bandingkan */
+	if (erw && PE_parse_boot_argn("j2_emmc_wtest", &a_wt, sizeof(a_wt)) && a_wt) {
+		uint64_t tl = win_off + (a_wt - 1);
+		int r1x = em_read_sector(tl, sbuf), r2x = -1, r3x = -1;
+		if (!r1x) {
+			r2x = em_write_sector(tl, sbuf);
+		}
+		if (!r2x) {
+			r3x = em_read_sector(tl, vbuf);
+		}
+		printf("j2_emmc: wtest LBA %llu baca=%d tulis=%d baca2=%d sama=%d\n", tl, r1x, r2x, r3x, (!r1x && !r2x && !r3x) ? !bcmp(sbuf, vbuf, SECT) : -1);
+	}
+
 	/* Uji mandiri opsional: hash FNV sektor relatif 0..N-1 -- bandingkan dengan phase4/m3/expected_lba0_15.txt (off=0) */
 	if (PE_parse_boot_argn("j2_emmc_selftest", &a_st, sizeof(a_st)) && a_st) {
 		uint32_t i;
@@ -482,7 +658,7 @@ j2_emmc_register(void)
 		return -1;
 	}
 	einited = 1;
-	printf("j2_emmc: vd0 siap (BACA-SAJA), jendela eMMC sektor %llu..%llu, %llu sektor (%llu MiB)\n",
-	    win_off, win_off + win_len - 1, win_len, win_len / 2048);
+	printf("j2_emmc: vd0 siap (%s), jendela eMMC sektor %llu..%llu, %llu sektor (%llu MiB)\n",
+	    erw ? "BACA+TULIS" : "BACA-SAJA", win_off, win_off + win_len - 1, win_len, win_len / 2048);
 	return 0;
 }
