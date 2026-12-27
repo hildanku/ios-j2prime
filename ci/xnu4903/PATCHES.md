@@ -31,7 +31,8 @@ dipakai di luar eksperimen). Status per 2026-12-26.
 | 2400 | `__mac_syscall("Sandbox", ...)` dijawab sukses (call 4: string kosong ke buf; lain: 0) | **ya** | xpcproxy butuh ini; tanpa itu semua LaunchDaemon gagal (exit 78); dibuild (51955522868) & jalan di QEMU; ternyata BUKAN penyebab exit 78 (itu /etc/passwd hilang), dipertahankan, perlu tidaknya belum diketahui |
 | 2500 | `handle_user_abort`: cetak `j2vm: pid addr type res esr fsc` + entri vm_map di alamat fault (maks 40 baris) | - | diagnostik murni; dibuild 51970900585 |
 | 2600 | root bisa rw: (1) `__mac_mount` tak lagi EPERM utk `mount -uw /` pada SECURE_KERNEL; (2) boot-arg `j2_rootrw=1` -> root dipasang rw sejak awal (`vfs_rootmountalloc_internal`) | **ya** | utang root read-only; di iOS asli root ro & /var partisi terpisah, di sini satu partisi. BELUM DIBUILD/DIUJI (default tetap ro tanpa boot-arg) |
-| 2700 | boot-arg `j2_exectrace=1`: tiap exec cetak `j2exec[pid]: argv0 argv1` (xpcproxy: argv1 = label launchd) | - | diagnostik, tanpa efek tanpa boot-arg; BELUM DIBUILD |
+| 2700 | boot-arg `j2_exectrace=1`: tiap exec cetak `j2exec[pid]: argv0 argv1` (xpcproxy: argv1 = label launchd) | - | diagnostik, tanpa efek tanpa boot-arg; dibuild 52023630974 (jalan: 133 exec tercatat) |
+| 2800 | dgn `j2_exectrace=1`: bila `posix_spawn` GAGAL cetak `j2spawn: FAIL pid err path a1` (a1 = label utk xpcproxy) | - | diagnostik; bedakan 'launchd tak mencoba spawn' vs 'spawn gagal sebelum exec'; BELUM DIBUILD |
 
 ## Pelajaran teknis (jangan diulang)
 - Di kernel arm64 `mach_vm_map` dan `mach_vm_allocate` adalah STUB (`mov x0,#0; ret`): panggilan lolos pura-pura sukses. Pakai `mach_vm_map_kernel` / `mach_vm_allocate_kernel`.
