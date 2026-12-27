@@ -2,7 +2,7 @@
 # Dijalankan dalam xnu/. Diagnostik: boot-arg j2_stderr=1 menyalin tulisan ke fd 2 (stderr) semua proses ke konsol kernel:
 #   `j2se[pid] <teks>` (<=160 byte, baris baru -> spasi, maks 220 baris). j2_stderr=2 juga fd 1 (stdout). Berguna karena daemon launchd
 #   mengarahkan stderr ke /dev/null, sedangkan pesan "libc++abi.dylib: terminating with uncaught exception ..." / NSLog / __assert_rtn
-#   ditulis ke sana. Tanpa boot-arg: tak ada efek. Hanya MT6737T.
+#   ditulis ke sana. j2_sepid=<pid> membatasi ke satu proses. Tanpa boot-arg: tak ada efek. Hanya MT6737T.
 set -euo pipefail
 python3 - <<'PY'
 p = 'bsd/kern/sys_generic.c'
@@ -21,12 +21,16 @@ if 'j2-stderr' not in s:
 	{
 		static int j2_se = -1;
 		static int j2_sen;
+		static int j2_sepid = -1;
 		if (j2_se < 0) {
 			int v = 0;
 			PE_parse_boot_argn("j2_stderr", &v, sizeof(v));
 			j2_se = v > 0 ? v : 0;
+			v = 0;
+			PE_parse_boot_argn("j2_sepid", &v, sizeof(v));
+			j2_sepid = v > 0 ? v : 0; /* j2_sepid=<pid>: hanya proses itu (batas 220 baris tak habis oleh daemon berisik) */
 		}
-		if (j2_se && (fd == 2 || (j2_se == 2 && fd == 1)) && uap->nbyte > 0 && j2_sen < 220) {
+		if (j2_se && (fd == 2 || (j2_se == 2 && fd == 1)) && uap->nbyte > 0 && j2_sen < 220 && (j2_sepid == 0 || p->p_pid == j2_sepid)) {
 			char j2b[160];
 			size_t j2n = uap->nbyte < sizeof(j2b) - 1 ? (size_t)uap->nbyte : sizeof(j2b) - 1;
 			size_t j2i;
