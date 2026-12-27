@@ -45,13 +45,15 @@ XC=libdispatch/xcodeconfig/libfirehose_kernel.xcconfig
 sed -i.bak 's|^#include "<DEVELOPER_DIR>|#include? "<DEVELOPER_DIR>|' libdispatch/xcodeconfig/*.xcconfig
 sed -i.bak 's|$(SDKROOT)/System/Library/Frameworks/Kernel.framework/PrivateHeaders|$(FAKEROOT_DIR)/System/Library/Frameworks/Kernel.framework/PrivateHeaders|g; s|$(SDKROOT)/usr/local/include|$(FAKEROOT_DIR)/usr/local/include|g' "$XC"
 echo "=== libfirehose_kernel"; (cd libdispatch && env LD="$(xcrun -find clang)" LDPLUSPLUS="$(xcrun -find clang++)" \
-  xcodebuild install -target libfirehose_kernel -sdk macosx ARCHS=arm64 VALID_ARCHS=arm64 GCC_PREPROCESSOR_DEFINITIONS="KERNEL=1 DISPATCH_USE_DTRACE=0 __DARWIN_NON_CANCELABLE=1" GCC_TREAT_WARNINGS_AS_ERRORS=NO OBJROOT="$W/build/fh.obj" SYMROOT="$W/build/fh.sym" DSTROOT="$FAKEROOT" FAKEROOT_DIR="$FAKEROOT" > "$W/libfirehose.log" 2>&1; echo "libfirehose rc=$?"; tail -n 8 "$W/libfirehose.log")
+  xcodebuild install -target libfirehose_kernel -sdk macosx ARCHS=arm64 VALID_ARCHS=arm64 GCC_PREPROCESSOR_DEFINITIONS="KERNEL=1 DISPATCH_USE_DTRACE=0 __DARWIN_NON_CANCELABLE=1" GCC_TREAT_WARNINGS_AS_ERRORS=NO OTHER_CFLAGS='$(inherited) -mcpu=cortex-a53' OBJROOT="$W/build/fh.obj" SYMROOT="$W/build/fh.sym" DSTROOT="$FAKEROOT" FAKEROOT_DIR="$FAKEROOT" > "$W/libfirehose.log" 2>&1; echo "libfirehose rc=$?"; tail -n 8 "$W/libfirehose.log")
 FH=$FAKEROOT/usr/local/lib/kernel; ls -la "$FH" 2>&1 | head; [ -f "$FH/liblibfirehose_kernel.a" ] && mv "$FH/liblibfirehose_kernel.a" "$FH/libfirehose_kernel.a"
 # xcconfig bawaan libdispatch memberi -DFIREHOSE_SERVER=1 pd target kernel -> prototipe/inline firehose_buffer_* tersembunyi (galat 'undeclared function'); ditimpa di atas.
 [ -f "$FH/libfirehose_kernel.a" ] && REALLIB=1 || REALLIB=0; echo "REALLIB=$REALLIB"
 if [ "${FIREHOSE_ONLY:-0}" = 1 ]; then
   echo "== FIREHOSE_ONLY: errors=$(grep -c 'error:' "$W/libfirehose.log")"; grep -E 'error:' "$W/libfirehose.log" | sed -E 's|^.*/work/||' | sort -u | head -30
   for A in $(find "$FAKEROOT/usr/local/lib/kernel" -name '*.a' 2>/dev/null); do echo "== $A"; ar t "$A"; nm -g "$A" 2>/dev/null | grep -E ' [TDSB] ' | head -60; done
+  # Cortex-A53 = ARMv8.0: tak boleh ada instruksi LSE (cas/ldadd/swp/...): 'Undefined kernel instruction c8ac7ece' (= cas x12,x14,[x22]) pd boot QEMU
+  for A in "$FAKEROOT/usr/local/lib/kernel/libfirehose_kernel.a"; do echo "== LSE di $A: $(xcrun otool -tv "$A" 2>/dev/null | grep -cE '\b(cas[a-z]*|casp[a-z]*|ldadd[a-z]*|ldclr[a-z]*|ldset[a-z]*|ldeor[a-z]*|swp[a-z]*)\b')"; done
   exit 0
 fi
 cd "$W/xnu"
