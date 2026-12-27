@@ -1,7 +1,6 @@
 #!/bin/bash
 # Dijalankan dalam xnu/ (SETELAH 1300 HFS, 3300). Dua hal utk volume HFS TANPA JURNAL yg dipasang rw dan dihentikan mendadak (reset WDT):
-#  1. boot-arg j2_halt=<detik>: thread kernel menjalankan shutdown bersih (reboot_kernel(RB_AUTOBOOT): matikan proses, sync, vfs_unmountall -> volume
-#     ditandai bersih) pada detik ke-<detik> sejak kernel mulai. Pakai j2_halt < j2_wdt supaya selesai sebelum kick WDT berhenti.
+#  1. boot-arg j2_halt=<detik>: thread kernel menjalankan sync_internal() + vfs_unmountall() (volume ditandai bersih; BUKAN reboot_kernel) pada detik ke-<detik> sejak kernel mulai. Pakai j2_halt < j2_wdt supaya selesai sebelum kick WDT berhenti.
 #     Tanpa ini HFS kotor: boot berikut menolak mount rw ('hfs_mounthfsplus: cannot mount dirty non-journaled volumes') dan runtime memuntahkan
 #     'BlockMarkFreeInternal ... unallocated blocks' (bitmap alokasi tak ikut tertulis).
 #  2. boot-arg j2_hfsdirty=1: izinkan mount rw volume kotor (DIAGNOSTIK; volume mungkin tak konsisten!). Default mati.
@@ -16,7 +15,8 @@ if 'j2-halt' not in s:
     assert s.count(a1) == 1, 'jangkar bsd_init tidak unik'
     fn = r'''
 #if defined(ARM64_BOARD_CONFIG_MT6737T) /* j2-halt */
-extern int reboot_kernel(int howto, char *message);
+extern int sync_internal(void);
+extern void vfs_unmountall(void);
 static int j2_halt_event;
 static void
 j2_halt_thread(void *param, wait_result_t wr)
@@ -37,9 +37,13 @@ j2_halt_thread(void *param, wait_result_t wr)
 		assert_wait_timeout((event_t)&j2_halt_event, THREAD_UNINT, 1000, NSEC_PER_MSEC);
 		thread_block(THREAD_CONTINUE_NULL);
 	}
-	printf("j2halt: shutdown bersih dimulai (t=%llu s)\n", (unsigned long long)(ns / 1000000000ull));
-	(void)reboot_kernel(0, "j2_halt");
-	printf("j2halt: reboot_kernel kembali\n");
+	printf("j2halt: sync + unmount dimulai (t=%llu s)\n", (unsigned long long)(ns / 1000000000ull));
+	/* TIDAK memakai reboot_kernel(): proc_shutdown membuat launchd keluar -> 'initproc exited' panic SEBELUM sync/unmount (terbukti di QEMU).
+	 * Cukup: flush semua buffer (sync_internal) lalu vfs_unmountall (MNT_FORCE, termasuk root) -> HFS menulis VH dgn flag 'unmounted'. */
+	(void)sync_internal();
+	printf("j2halt: sync selesai\n");
+	vfs_unmountall();
+	printf("j2halt: unmount selesai (volume bersih)\n");
 	thread_terminate_self();
 }
 #endif
