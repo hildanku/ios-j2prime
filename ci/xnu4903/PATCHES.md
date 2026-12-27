@@ -37,7 +37,8 @@ dipakai di luar eksperimen). Status per 2026-12-26.
 | 3000 | boot-arg `j2_errtrace=<pid>`: cetak syscall BSD yang GAGAL milik pid itu (`j2err[pid] code err n a0 a1`, kemunculan ke-1 dan ke-2^n per (kode,err)) | - | diagnostik; utk launchd (pid 1) cari kegagalan sebelum spawn notifyd/cfprefsd; BELUM DIBUILD |
 | 3100 | boot-arg `j2_exittrace=1`: cetak tiap proses yg keluar (`j2exit[pid] comm ppid xstat=0x..`; xstat=(kode<<8)\|sinyal) | - | diagnostik; pengganti 'Service exited due to ...' launchd yg tak ke konsol; BELUM DIBUILD |
 | 3200 | boot-arg `j2_stderr=1` (2 = juga stdout): salin tulisan ke fd 2 semua proses ke konsol kernel `j2se[pid] teks` (<=160 B, maks 220 baris) | - | diagnostik; pesan abort_message/NSLog/assert daemon; BELUM DIBUILD |
-| 3300 | thread kernel heartbeat: tiap 2 dtk (`assert_wait_timeout`, dibangunkan interupsi timer) cetak `j2hb[i] t=<ms>`, maks 90x, mulai sebelum bsd_init menunggu root; `j2_hb=0` mematikan | - | bukti tick timer/GIC di HP asli; BELUM DIBUILD |
+| 3300 | thread kernel heartbeat: tiap 2 dtk (`assert_wait_timeout`, dibangunkan interupsi timer) cetak `j2hb[i] t=<ms>`, maks 90x, mulai sebelum bsd_init menunggu root; `j2_hb=0` mematikan | - | bukti tick timer/GIC di HP asli; DIBUILD+DIUJI di QEMU dan HP (28 baris j2hb selang 2001 ms). Diperluas: `j2_wdt=<detik>` = kick TOPRGU (0x1971 ke RGU+0x08) tiap 2 dtk selama <detik> dtk pertama lalu berhenti (WDT mereset kembali ke TWRP); default 0 |
+| 3400 | driver blok eMMC BACA-SAJA (`files/j2_emmc.c`, MSDC0 0x11230000 PIO CMD17) + daftar setelah vblk + fallback `rd=vd0` -> `j2_emmc_lookup`. Aktif hanya dgn `j2_emmc=1 j2_emmc_off= j2_emmc_len=` (opsi `j2_emmc_selftest=N`, `j2_emmc_wdt=1`) | - | tak bisa diuji di QEMU; BELUM DIBUILD |
 
 ## Pelajaran teknis (jangan diulang)
 - Di kernel arm64 `mach_vm_map` dan `mach_vm_allocate` adalah STUB (`mov x0,#0; ret`): panggilan lolos pura-pura sukses. Pakai `mach_vm_map_kernel` / `mach_vm_allocate_kernel`.

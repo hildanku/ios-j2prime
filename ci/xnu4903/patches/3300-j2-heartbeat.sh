@@ -13,18 +13,33 @@ if 'j2-heartbeat' not in s:
 #if defined(ARM64_BOARD_CONFIG_MT6737T) /* j2-heartbeat */
 extern uint64_t mach_absolute_time(void);
 extern void thread_terminate_self(void);   /* di thread.h hanya utk MACH_KERNEL_PRIVATE */
+extern vm_offset_t ml_io_map(vm_offset_t phys_addr, vm_size_t size);
 static int j2_hb_event;
 static void
 j2_hb_thread(void *param, wait_result_t wr)
 {
 	int i, v = 1;
+	uint32_t wdt = 0;
+	volatile uint8_t *rgu = NULL;
 	(void)param;
 	(void)wr;
 	PE_parse_boot_argn("j2_hb", &v, sizeof(v));
-	for (i = 0; v && i < 90; i++) {
+	/* j2_wdt=<detik>: tendang TOPRGU (tulis 0x1971 ke RGU+0x08, nilai terbukti di loader) tiap 2 dtk selama <detik> dtk pertama,
+	 * LALU berhenti sehingga WDT mereset HP kembali ke loader/TWRP. Default 0 = tak menyentuh RGU (QEMU tak punya RGU -> data abort). */
+	PE_parse_boot_argn("j2_wdt", &wdt, sizeof(wdt));
+	if (wdt) {
+		rgu = (volatile uint8_t *)ml_io_map(0x10212000UL, 0x1000UL);
+		printf("j2hb: kick WDT aktif selama %u dtk (rgu=%s)\n", wdt, rgu ? "ok" : "GAGAL");
+	}
+	for (i = 0; v && i < (wdt ? 100000 : 90); i++) {
 		uint64_t ns;
 		absolutetime_to_nanoseconds(mach_absolute_time(), &ns);
-		printf("j2hb[%d] t=%llu ms\n", i, (unsigned long long)(ns / 1000000ull));
+		if (i < 90 || !(i % 30)) {
+			printf("j2hb[%d] t=%llu ms\n", i, (unsigned long long)(ns / 1000000ull));
+		}
+		if (rgu && (uint32_t)(i * 2) < wdt) {
+			*(volatile uint32_t *)(rgu + 0x08) = 0x1971;
+		}
 		assert_wait_timeout((event_t)&j2_hb_event, THREAD_UNINT, 2000, NSEC_PER_MSEC);
 		thread_block(THREAD_CONTINUE_NULL);
 	}

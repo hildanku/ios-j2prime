@@ -1,5 +1,5 @@
 /*
- * j2_emmc.c - DRAF (belum dibangun, belum diuji di HP): driver blok eMMC BACA-SAJA untuk MT6737T (MSDC0, PIO polling,
+ * j2_emmc.c - (patch 3400; BELUM diuji di HP, tak bisa diuji di QEMU) driver blok eMMC BACA-SAJA untuk MT6737T (MSDC0, PIO polling,
  * CMD17 satu blok per permintaan), tanpa IOKit/IOStorageFamily. Strukturnya meniru ci/xnu4903/files/j2_vblk.c:
  * bdevsw/cdevsw + node devfs vd0/rvd0, strategy sinkron, ioctl DKIOC*.
  *
