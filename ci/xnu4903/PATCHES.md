@@ -37,6 +37,7 @@ dipakai di luar eksperimen). Status per 2026-12-26.
 | 3000 | boot-arg `j2_errtrace=<pid>`: cetak syscall BSD yang GAGAL milik pid itu (`j2err[pid] code err n a0 a1`, kemunculan ke-1 dan ke-2^n per (kode,err)) | - | diagnostik; utk launchd (pid 1) cari kegagalan sebelum spawn notifyd/cfprefsd; BELUM DIBUILD |
 | 3100 | boot-arg `j2_exittrace=1`: cetak tiap proses yg keluar (`j2exit[pid] comm ppid xstat=0x..`; xstat=(kode<<8)\|sinyal) | - | diagnostik; pengganti 'Service exited due to ...' launchd yg tak ke konsol; BELUM DIBUILD |
 | 3200 | boot-arg `j2_stderr=1` (2 = juga stdout): salin tulisan ke fd 2 semua proses ke konsol kernel `j2se[pid] teks` (<=160 B, maks 220 baris) | - | diagnostik; pesan abort_message/NSLog/assert daemon; BELUM DIBUILD |
+| 3300 | thread kernel heartbeat: tiap 2 dtk (`assert_wait_timeout`, dibangunkan interupsi timer) cetak `j2hb[i] t=<ms>`, maks 90x, mulai sebelum bsd_init menunggu root; `j2_hb=0` mematikan | - | bukti tick timer/GIC di HP asli; BELUM DIBUILD |
 
 ## Pelajaran teknis (jangan diulang)
 - Di kernel arm64 `mach_vm_map` dan `mach_vm_allocate` adalah STUB (`mov x0,#0; ret`): panggilan lolos pura-pura sukses. Pakai `mach_vm_map_kernel` / `mach_vm_allocate_kernel`.
