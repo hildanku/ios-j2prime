@@ -555,3 +555,6 @@ Format: tanggal - fase - perintah/aksi - hasil. Tandai **[observasi]** atau
 
 ## 2026-12-28 (serah-terima sesi)
 Bagian 'STATUS SEKARANG' di `HANDOFF.md` ditulis ulang utk sesi baru (HOLD flash HP masih berlaku, kondisi HP, paket siap-tulis, urutan langkah, alat `scripts/hp/*`). Skrip bantu yg tadinya di /tmp kini di `scripts/hp/`.
+
+## 2026-12-28 (uji HP #6, v2test)
+Ditulis: userdata=root-v2j.img (sha256 baca-balik cocok), cache=pack_h, boot=boot_m3h_main (md5 cocok). Hasil [observasi]: layar menampilkan uji warna benar (merah, hijau, biru, putih, 8 batang); root v2 rw + jurnal dibuat (`Initializing the journal`); HP kembali ke TWRP ~95 dtk, last_kmsg (7757 B) berhenti t~30 dtk saat tulis eMMC, tanpa panic/j2halt. Penyebab reset belum diketahui.
