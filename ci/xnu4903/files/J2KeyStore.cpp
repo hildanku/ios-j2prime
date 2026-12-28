@@ -140,6 +140,14 @@ AppleKeyStoreUserClient::externalMethod(uint32_t selector, IOExternalMethodArgum
 	case 0x37:   /* unload session bags */
 	case 0x60:   /* assert promote */
 	case 0x61:   /* assert consume */
+	case 0x21:   /* stash create */
+	case 0x22:   /* stash load  [observasi: com.apple.datamigrator memanggil, sebelumnya kIOReturnUnsupported] */
+	case 0x23:   /* [observasi: SpringBoard memanggil; arti belum diketahui] */
+	case 0x24:   /* stash commit */
+	case 0x25:   /* stash destroy */
+	case 0x33:   /* stash enable */
+	case 0x35:   /* stash persist */
+	case 0x36:   /* stash escrow */
 		for (uint32_t i = 0; i < out_scalars; i++) {
 			args->scalarOutput[i] = 0;
 		}
