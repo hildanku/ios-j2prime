@@ -16,11 +16,12 @@ extern void j2_td_task(task_t, int, const char *);
 static int
 j2_td_cb(proc_t p, void *arg)
 {
-	static const char *names[] = { "SpringBoard", "backboardd", "containermanage", "com.apple.datam", "mediaserverd", "com.apple.migrat", "launchd", NULL };
+	static const char *names[] = { "SpringBoard", "backboardd", "containermanage", "com.apple.datam", "mediaserverd", "com.apple.migrat", NULL };
+	static const char *brief[] = { "containermanage", "com.apple.datam", "com.apple.migrat", NULL };
 	int i, hit = 0;
-	(void)arg;
-	for (i = 0; names[i] != NULL; i++) {
-		if (strncmp(p->p_comm, names[i], strlen(names[i])) == 0) {
+	const char **tab = (arg != NULL) ? brief : names;     /* arg != NULL: dump ulang ringkas (hanya proses migrasi) */
+	for (i = 0; tab[i] != NULL; i++) {
+		if (strncmp(p->p_comm, tab[i], strlen(tab[i])) == 0) {
 			hit = 1;
 		}
 	}
@@ -53,6 +54,22 @@ j2_td_thread(void *param, wait_result_t wr)
 	printf("j2td: dump thread (t=%llu s)\n", (unsigned long long)(ns / 1000000000ull));
 	proc_iterate(PROC_ALLPROCLIST, j2_td_cb, NULL, NULL, NULL);
 	printf("j2td: selesai\n");
+	{
+		uint32_t every = 0, next;
+		PE_parse_boot_argn("j2_tdevery", &every, sizeof(every));      /* dump ulang ringkas tiap N detik (log 64 KB terbatas) */
+		for (next = sec + every; every != 0 && next < 100000; next += every) {
+			for (;;) {
+				absolutetime_to_nanoseconds(mach_absolute_time(), &ns);
+				if (ns / 1000000000ull >= next) {
+					break;
+				}
+				assert_wait_timeout((event_t)&j2_td_event, THREAD_UNINT, 1000, NSEC_PER_MSEC);
+				thread_block(THREAD_CONTINUE_NULL);
+			}
+			printf("j2td: ulang (t=%llu s)\n", (unsigned long long)(ns / 1000000000ull));
+			proc_iterate(PROC_ALLPROCLIST, j2_td_cb, (void *)&j2_td_event, NULL, NULL);
+		}
+	}
 	thread_terminate_self();
 }
 #endif
