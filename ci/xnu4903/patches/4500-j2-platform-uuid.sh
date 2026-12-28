@@ -8,7 +8,7 @@ python3 - <<'PY'
 p = 'iokit/Kernel/IOPlatformExpert.cpp'
 s = open(p).read()
 if 'j2-platform-uuid' not in s:
-    old = '\tpublishResource("IORTC", this);\n\tkprintf("J2PlatformExpert: start OK\\n");'
+    old = '\tpublishResource("IORTC", this);\n'
     assert s.count(old) == 1, 'jangkar J2PlatformExpert::start tidak unik/ada'
     new = r'''	publishResource("IORTC", this);
 	{ /* j2-platform-uuid */
@@ -43,7 +43,7 @@ if 'j2-platform-uuid' not in s:
 			chosen->release();
 		}
 	}
-	kprintf("J2PlatformExpert: start OK\n");'''
+'''
     s = s.replace(old, new, 1)
     open(p, 'w').write(s)
 PY
