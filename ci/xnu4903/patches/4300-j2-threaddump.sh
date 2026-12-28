@@ -16,7 +16,7 @@ extern void j2_td_task(task_t, int, const char *);
 static int
 j2_td_cb(proc_t p, void *arg)
 {
-	static const char *names[] = { "SpringBoard", "backboardd", "containermanagerd", "com.apple.datam", NULL };
+	static const char *names[] = { "SpringBoard", "backboardd", "containermanage", "com.apple.datamig", NULL };
 	int i, hit = 0;
 	(void)arg;
 	for (i = 0; names[i] != NULL; i++) {
