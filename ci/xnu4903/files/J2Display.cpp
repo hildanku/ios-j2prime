@@ -679,8 +679,8 @@ IOSurfaceRootUserClient::create(IOExternalMethodArguments *args)
 		    j2_creates, live, (unsigned long long)(j2_wired >> 10), j2_releases_ok, j2_releases_miss, j2_selcnt[1], j2_selcnt[4],
 		    j2_selcnt[5], j2_selcnt[0x14], j2_selcnt[0x15], j2_selcnt[0x21], j2_selcnt[0x22]);
 	}
-	static uint32_t logged;
-	if (ret != kIOReturnSuccess || logged < 48) {
+	static uint32_t logged, failed;
+	if ((ret != kIOReturnSuccess && failed++ < 6) || (ret == kIOReturnSuccess && logged < 48)) {
 		char name[32];
 		proc_selfname(name, sizeof(name));
 		logged++;
