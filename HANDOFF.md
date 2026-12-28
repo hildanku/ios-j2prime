@@ -8,6 +8,7 @@ Diperbarui 2026-12-27 malam (sesi 7; BACA 'STATUS SEKARANG' di bawah dulu, bagia
 
 ## STATUS SEKARANG (ringkas, 2026-12-28) - BACA INI PALING DULU
 **Aturan dokumen:** jangan menaruh keterangan pribadi user (kegiatan, lokasi, kondisi perangkat laptop, dll) di berkas .md maupun pesan commit; catat hanya fakta teknis dan keputusan.
+**[2026-12-28 akhir sesi 9] HOLD SUDAH DICABUT; status terkini + langkah berikut ada di `CONTEXT-EXPORT.md` (BACA INI DULU, lalu abaikan baris HOLD di bawah).**
 **!!! HOLD: dilarang menulis/flash ke HP (boot/cache/userdata, heimdall, adb reboot untuk uji) sampai user bilang lanjut.** Hanya user yang bisa mencabutnya. Boleh selama HOLD: CI, QEMU, membangun pack/loader di host (tanpa menulis), RE offline, dokumentasi.
 **Izin tetap (setelah HOLD dicabut):** tulis `boot` p14 + `cache` p27 lewat TWRP tanpa tanya per langkah (verifikasi `readlink` by-name + MD5 baca-balik; jangan sentuh bootloader/recovery/modem/persist/backup); `userdata` p29 butuh konfirmasi EKSPLISIT per penulisan (nama partisi, ukuran, sha256); push ke remote `j2` dan CI `xnu4903` bebas tanpa batas jam.
 **Terbukti di HP asli (SM-G532G):** kernel xnu-4903 MT6737T boot s/d userland; GIC+timer (tick 2001 ms); timebase 26 MHz (ADT `--timebase 26000000`); driver eMMC `vd0` baca+tulis (patch 3400, jendela `userdata`); root HFSX di userdata p29 dipasang rw; launchd asli + 84 layanan; tzinit/logd normal. Gagal tersisa: SpringBoard (tanpa layar), CommCenter (baseband), analyticsd, DumpPanic.
