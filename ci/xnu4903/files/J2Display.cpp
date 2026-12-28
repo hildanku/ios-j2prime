@@ -108,6 +108,9 @@ static J2Surface *j2_table[J2_MAX_ID];
 static uint32_t j2_users[J2_MAX_ID];
 static uint32_t j2_next_id = 1;
 static uint64_t j2_wired;
+static uint32_t j2_selcnt[256];
+static uint32_t j2_creates;
+static uint32_t j2_releases_ok, j2_releases_miss;
 
 void
 J2Surface::free()
@@ -663,6 +666,19 @@ IOSurfaceRootUserClient::create(IOExternalMethodArguments *args)
 			}
 		}
 	}
+	if ((++j2_creates & 15) == 0) {
+		uint32_t live = 0;
+		IOLockLock(j2_lock);
+		for (uint32_t i = 1; i < J2_MAX_ID; i++) {
+			if (j2_table[i] != NULL) {
+				live++;
+			}
+		}
+		IOLockUnlock(j2_lock);
+		printf("j2sf: stat creates=%u live=%u wired=%lluKB rel_ok=%u rel_miss=%u sel1=%u sel4=%u sel5=%u sel20=%u sel21=%u sel33=%u sel34=%u\n",
+		    j2_creates, live, (unsigned long long)(j2_wired >> 10), j2_releases_ok, j2_releases_miss, j2_selcnt[1], j2_selcnt[4],
+		    j2_selcnt[5], j2_selcnt[0x14], j2_selcnt[0x15], j2_selcnt[0x21], j2_selcnt[0x22]);
+	}
 	static uint32_t logged;
 	if (ret != kIOReturnSuccess || logged < 48) {
 		char name[32];
@@ -689,6 +705,10 @@ IOSurfaceRootUserClient::externalMethod(uint32_t selector, IOExternalMethodArgum
 	uint64_t arg0 = args->scalarInputCount > 0 ? args->scalarInput[0] : 0;
 	IOReturn ret = kIOReturnSuccess;
 
+	if (selector < 256) {
+		OSIncrementAtomic((volatile SInt32 *)&j2_selcnt[selector]);
+	}
+
 	switch (selector) {
 	case 0xd: {
 		uint8_t limits[0x18] = { 0 };
@@ -703,6 +723,11 @@ IOSurfaceRootUserClient::externalMethod(uint32_t selector, IOExternalMethodArgum
 		break;
 	case 1:
 		ret = releaseId((uint32_t)arg0);
+		if (ret == kIOReturnSuccess) {
+			j2_releases_ok++;
+		} else {
+			j2_releases_miss++;
+		}
 		break;
 	case 2:     /* lock: struct in {id, opsi, ?}; jawab dgn hasil terbaru */
 	case 3: {   /* unlock */
