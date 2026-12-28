@@ -25,3 +25,4 @@ phase4/m2/out/
 phase4/m3/out/
 *.adt
 phase4/*/out/
+__pycache__/
