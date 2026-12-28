@@ -905,6 +905,7 @@ class AppleCLCD : public IOMobileFramebuffer {
 	IOWorkLoop *fWorkLoop;
 	IOTimerEventSource *fVsync;
 	uint64_t fVsyncCount;
+	uint32_t fVsyncUS;      /* periode vsync palsu (boot-arg j2_vsync_hz, default 10) */
 	static void vsyncFired(OSObject *owner, IOTimerEventSource *sender);
 
 public:
@@ -976,7 +977,20 @@ AppleCLCD::start(IOService *provider)
 		printf("j2fb: tak ada timer vsync\n");
 		return false;
 	}
-	fVsync->setTimeoutUS(16667);
+	{
+		/* Di cpus=1, CoreAnimation menggambar tiap vsync; 60 Hz menghabiskan CPU yg dibutuhkan migrasi data (proyek sweet: 1+ jam).
+		 * Default 10 Hz (bar migrasi cukup halus); `j2_vsync_hz=N` (1..60) mengubahnya. */
+		uint32_t hz = 10;
+		if (PE_parse_boot_argn("j2_vsync_hz", &hz, sizeof(hz)) && (hz == 0 || hz > 60)) {
+			hz = 10;
+		}
+		if (hz == 0) {
+			hz = 10;
+		}
+		fVsyncUS = 1000000 / hz;
+		printf("j2fb: vsync %u Hz (%u us)\n", hz, fVsyncUS);
+	}
+	fVsync->setTimeoutUS(fVsyncUS);
 	setProperty(kIOUserClientClassKey, "IOMobileFramebufferUserClient");
 	setProperty("external", false);
 	registerService();
@@ -996,7 +1010,7 @@ AppleCLCD::vsyncFired(OSObject *owner, IOTimerEventSource *sender)
 		((IOMobileFramebufferUserClient *)fb->fClients->getObject(i))->notify(J2_NOTIFY_VSYNC, v, 6);
 	}
 	IOLockUnlock(fb->fFLock);
-	sender->setTimeoutUS(16667);
+	sender->setTimeoutUS(fb->fVsyncUS);
 }
 
 void
