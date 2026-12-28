@@ -39,7 +39,7 @@
 #define J2_MAX_ID       4096
 #define J2_MAX_DIM      8192
 #define J2_MAX_ALLOC    (64u << 20)
-#define J2_WIRED_MAX    (200ull << 20)
+#define J2_WIRED_MAX    (320ull << 20)
 #define J2_ROW_ALIGN    64
 #define J2_FB_LAYERS    3
 #define J2_SWAP_SIZE    0x278
@@ -766,6 +766,23 @@ IOSurfaceRootUserClient::externalMethod(uint32_t selector, IOExternalMethodArgum
 			IOLockUnlock(fLock);
 		}
 		s->release();
+		break;
+	}
+	case 0xe:   /* IncrementUseCount(id): halaman state +0x14 (IOSurfaceIsInUse membaca ini) */
+	case 0xf: { /* DecrementUseCount(id) */
+		IOLockLock(fLock);
+		J2SurfaceRef *ref = findRef((uint32_t)arg0, NULL);
+		if (ref != NULL) {
+			volatile SInt32 *uc = (volatile SInt32 *)((uint8_t *)ref->surface->state->getBytesNoCopy() + 0x14);
+			if (selector == 0xe) {
+				OSIncrementAtomic(uc);
+			} else if (*uc > 0) {
+				OSDecrementAtomic(uc);
+			}
+		} else {
+			ret = kIOReturnNotFound;
+		}
+		IOLockUnlock(fLock);
 		break;
 	}
 	case 4: {
