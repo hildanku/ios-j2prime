@@ -28,6 +28,6 @@ for u in (U.upper(), U.lower()):
     w(P + '/ByHost/com.apple.migration.%s.plist' % u, {'LastSystemVersion': B})
 PY
 ls -la "$P" "$P/ByHost" | head -30
-python3 -I scripts/mkhfsx_j2.py "$OUT" "$ST/stage7" --slack-mb "${J2_SLACK:-486}" --journal-mb 8 --mkdir dev --mkdir private/tmp
+python3 -I scripts/mkhfsx_j2.py "$OUT" "$ST/stage7" --slack-mb "${J2_SLACK:-485.98046875}" --journal-mb 8 --mkdir dev --mkdir private/tmp
 ls -la "$OUT"; echo "sektor: $(( $(stat -c %s "$OUT") / 512 )) (batas p29 = j2_emmc_len 7588920)"
 sha256sum "$OUT" | tee "$OUT.sha256"

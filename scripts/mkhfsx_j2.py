@@ -119,7 +119,7 @@ def build_btree(records, max_key, attrs, cmp_type, nodes_for_empty=1, fill=1.0, 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('out'); ap.add_argument('src')
-    ap.add_argument('--label', default='j2root'); ap.add_argument('--slack-mb', type=int, default=64)
+    ap.add_argument('--label', default='j2root'); ap.add_argument('--slack-mb', type=float, default=64)
     ap.add_argument('--mkdir', action='append', default=[])
     ap.add_argument('--journal-mb', type=int, default=0, help='N>0: volume BERJURNAL (HFSJ): berkas .journal_info_block + .journal (N MiB) di root; kernel membuat header jurnal saat mount pertama (flag NeedInit) -> reset mendadak tak membuat volume kotor')
     ap.add_argument('--own', action='append', default=None, help='PREFIX=UID:GID (awalan terpanjang menang; default private/var/mobile=501:501). Pemilik asli APFS hilang saat ekstrak -> semua 0:0')
@@ -213,7 +213,7 @@ def main():
     cat0, cat_nodes = catalog({})
     cat_blocks = len(cat0) // BS
     ext_blocks = 16                                   # extents overflow: header + 15 node kosong (siap dipakai tanpa memperpanjang berkas)
-    est_total = 1 + 1 + ext_blocks + cat_blocks + data_blocks + a.slack_mb * 1024 * 1024 // BS + 2
+    est_total = 1 + 1 + ext_blocks + cat_blocks + data_blocks + int(a.slack_mb * 1024 * 1024) // BS + 2
     alloc_blocks = ((est_total + 7) // 8 + BS - 1) // BS
     total_blocks = est_total + alloc_blocks
     alloc_blocks = ((total_blocks + 7) // 8 + BS - 1) // BS
