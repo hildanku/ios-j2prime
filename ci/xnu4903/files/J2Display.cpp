@@ -40,6 +40,8 @@
 #define J2_MAX_DIM      8192
 #define J2_MAX_ALLOC    (64u << 20)
 #define J2_WIRED_MAX    (320ull << 20)
+#define J2_RING_MAX     32
+#define J2_RING_MIN_SZ  (1u << 20)
 #define J2_ROW_ALIGN    64
 #define J2_FB_LAYERS    3
 #define J2_SWAP_SIZE    0x278
@@ -96,6 +98,8 @@ public:
 	IOBufferMemoryDescriptor *state;
 	IOMemoryMap *kernelMap;
 	bool wired;
+	bool aliased;
+	uint32_t seq;
 
 	bool init() APPLE_KEXT_OVERRIDE { return OSObject::init(); }
 	void free() APPLE_KEXT_OVERRIDE;
@@ -111,6 +115,29 @@ static uint64_t j2_wired;
 static uint32_t j2_selcnt[256];
 static uint32_t j2_creates;
 static uint32_t j2_releases_ok, j2_releases_miss;
+/* Mitigasi kebocoran halaman layar (patch 4500): CoreAnimation di backboardd membuat 1 IOSurface baru per frame dan tak pernah
+ * melepasnya (sel 1 = 0). Memori halaman backboardd ukuran layar didaur ulang lewat cincin N blok (boot-arg j2_sfring=N, 0 = mati):
+ * surface ke-k memakai blok memori yang sama dgn surface ke-(k-N). Id/pemetaan klien tetap unik; hanya isi piksel yang dipakai bersama. */
+static IOBufferMemoryDescriptor *j2_ring[J2_RING_MAX];
+static uint32_t j2_ring_n;          /* jumlah surface cincin yg sudah dibuat */
+static uint32_t j2_ring_alias;      /* berapa kali blok dipakai ulang */
+static uint32_t j2_ring_size;       /* N (dibaca sekali) */
+static uint32_t j2_old_swaps;       /* swap atas surface yg lebih tua dari N create cincin (diagnostik: CA memakai ulang yg lama?) */
+
+static uint32_t
+j2_ring_cfg(void)
+{
+	static bool done;
+	if (!done) {
+		uint32_t v = 0;
+		if (!PE_parse_boot_argn("j2_sfring", &v, sizeof(v))) {
+			v = 0;
+		}
+		j2_ring_size = v > J2_RING_MAX ? J2_RING_MAX : v;
+		done = true;
+	}
+	return j2_ring_size;
+}
 
 void
 J2Surface::free()
@@ -650,15 +677,47 @@ IOSurfaceRootUserClient::create(IOExternalMethodArguments *args)
 	ret = j2_layout(s, props);
 	if (ret == kIOReturnSuccess) {
 		IOBufferMemoryDescriptor *mem = NULL;
-		if ((uint64_t)OSAddAtomic64(s->allocSize, (volatile SInt64 *)&j2_wired) + s->allocSize <= J2_WIRED_MAX) {
+		uint32_t ringN = j2_ring_cfg();
+		char pname[32];
+		proc_selfname(pname, sizeof(pname));
+		bool ring = ringN != 0 && s->allocSize >= J2_RING_MIN_SZ && strncmp(pname, "backboardd", 10) == 0;
+		if (ring) {
+			IOLockLock(j2_lock);
+			uint32_t slot = j2_ring_n % ringN;
+			IOBufferMemoryDescriptor *old = j2_ring[slot];
+			s->seq = ++j2_ring_n;
+			if (old != NULL && old->getLength() == s->allocSize) {
+				old->retain();
+				mem = old;
+				s->aliased = true;
+				j2_ring_alias++;
+			}
+			IOLockUnlock(j2_lock);
+			if (mem == NULL) {
+				mem = IOBufferMemoryDescriptor::inTaskWithOptions(kernel_task, kIODirectionInOut, s->allocSize, PAGE_SIZE);
+				if (mem != NULL) {
+					bzero(mem->getBytesNoCopy(), s->allocSize);
+					mem->retain();
+					IOLockLock(j2_lock);
+					IOBufferMemoryDescriptor *prev = j2_ring[slot];
+					j2_ring[slot] = mem;
+					IOLockUnlock(j2_lock);
+					OSSafeReleaseNULL(prev);
+				}
+			}
+		} else if ((uint64_t)OSAddAtomic64(s->allocSize, (volatile SInt64 *)&j2_wired) + s->allocSize <= J2_WIRED_MAX) {
 			mem = IOBufferMemoryDescriptor::inTaskWithOptions(kernel_task, kIODirectionInOut, s->allocSize, PAGE_SIZE);
 		}
 		if (mem == NULL) {
-			OSAddAtomic64(-(SInt64)s->allocSize, (volatile SInt64 *)&j2_wired);
+			if (!ring) {
+				OSAddAtomic64(-(SInt64)s->allocSize, (volatile SInt64 *)&j2_wired);
+			}
 			ret = kIOReturnNoMemory;
 		} else {
-			s->wired = true;
-			bzero(mem->getBytesNoCopy(), s->allocSize);
+			if (!ring) {
+				s->wired = true;
+				bzero(mem->getBytesNoCopy(), s->allocSize);
+			}
 			s->memory = mem;
 			s->mapCache = kIOMapDefaultCache;
 			if (!j2_publish(s)) {
@@ -667,7 +726,7 @@ IOSurfaceRootUserClient::create(IOExternalMethodArguments *args)
 		}
 	}
 	static uint32_t j2_stats_printed;
-	if ((++j2_creates & 255) == 0 && j2_stats_printed++ < 24) {
+	if ((++j2_creates & 63) == 0 && j2_stats_printed++ < 24) {
 		uint32_t live = 0;
 		IOLockLock(j2_lock);
 		for (uint32_t i = 1; i < J2_MAX_ID; i++) {
@@ -676,9 +735,9 @@ IOSurfaceRootUserClient::create(IOExternalMethodArguments *args)
 			}
 		}
 		IOLockUnlock(j2_lock);
-		printf("j2sf: stat creates=%u live=%u wired=%lluKB rel_ok=%u rel_miss=%u sel1=%u sel4=%u sel5=%u sel20=%u sel21=%u sel33=%u sel34=%u\n",
+		printf("j2sf: stat creates=%u live=%u wired=%lluKB rel_ok=%u rel_miss=%u sel1=%u sel4=%u sel5=%u sel20=%u sel21=%u sel33=%u sel34=%u ring=%u alias=%u oldswap=%u\n",
 		    j2_creates, live, (unsigned long long)(j2_wired >> 10), j2_releases_ok, j2_releases_miss, j2_selcnt[1], j2_selcnt[4],
-		    j2_selcnt[5], j2_selcnt[0x14], j2_selcnt[0x15], j2_selcnt[0x21], j2_selcnt[0x22]);
+		    j2_selcnt[5], j2_selcnt[0x14], j2_selcnt[0x15], j2_selcnt[0x21], j2_selcnt[0x22], j2_ring_n, j2_ring_alias, j2_old_swaps);
 	}
 	static uint32_t logged, failed;
 	if ((ret != kIOReturnSuccess && failed++ < 6) || (ret == kIOReturnSuccess && logged < 48)) {
@@ -988,6 +1047,9 @@ AppleCLCD::swap(const uint8_t *rec)
 			continue;
 		}
 		J2Surface *s = j2_copy(id);
+		if (s != NULL && s->seq != 0 && j2_ring_size != 0 && j2_ring_n - s->seq >= j2_ring_size) {
+			j2_old_swaps++;
+		}
 		if (j2_swaps_logged < 24) {
 			j2_swaps_logged++;
 			printf("j2fb: swap %u layer %u surf %u %ux%u fmt 0x%x bpr %u A %d,%d %u,%u B %d,%d %d,%d mask 0x%x\n",

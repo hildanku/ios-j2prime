@@ -97,6 +97,7 @@ def build(product=None, seed=None, ramdisk=None):
     arm_io = node('arm-io', [
         P(), ('device_type', cstr('mt6737t-io')),
         ('compatible', cstr('mt6737t-io') + cstr('arm-io')),
+        ('soc-generation', cstr('H6')),                    # nilai asli n51ap (A7); dibaca libMobileGestalt (mediaserverd) via IODeviceTree:/arm-io
         ('#address-cells', u32(2)), ('#size-cells', u32(2)),
         ('ranges', u64(0, SOC_BASE, 0x10000000)),          # [anak, induk, ukuran]; XNU memakai ranges[1] = SOC_BASE
     ], [
