@@ -1058,7 +1058,7 @@ IOMobileFramebufferUserClient::notify(uint32_t type, const uint64_t *values, uin
 		return;
 	}
 	bzero(ref, sizeof(ref));
-	setAsyncReference64(ref, fPort, (mach_vm_address_t)fFunc[type], fRefcon[type]);
+	setAsyncReference64(ref, fPort, (mach_vm_address_t)fFunc[type], fRefcon[type], fTask);   /* varian 5-arg menyalakan kIOUCAsync64Flag; varian 4-arg tidak -> pesan format 32-bit -> klien 64-bit lompat ke alamat terpotong */
 	sendAsyncResult64WithOptions(ref, kIOReturnSuccess, (io_user_reference_t *)values, count, kIOUserNotifyOptionCanDrop);
 }
 
