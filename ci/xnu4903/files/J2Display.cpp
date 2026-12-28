@@ -666,7 +666,8 @@ IOSurfaceRootUserClient::create(IOExternalMethodArguments *args)
 			}
 		}
 	}
-	if ((++j2_creates & 15) == 0) {
+	static uint32_t j2_stats_printed;
+	if ((++j2_creates & 255) == 0 && j2_stats_printed++ < 24) {
 		uint32_t live = 0;
 		IOLockLock(j2_lock);
 		for (uint32_t i = 1; i < J2_MAX_ID; i++) {
