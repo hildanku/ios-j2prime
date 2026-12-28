@@ -1207,6 +1207,12 @@ IOMobileFramebufferUserClient::externalMethod(uint32_t selector, IOExternalMetho
 		out[0] = 1;
 		outCount = 1;
 		break;
+	case 0x31:  /* SurfaceIsReplaceable(id) -> 1 = boleh dipakai ulang/ditimpa. `IOMFBDisplay::allocate_buffer` (QuartzCore) MELEWATI halaman yg dijawab 0
+		     * dan membuat halaman+surface baru => kebocoran tak terbatas (akar uji #14/#15). Scanout kita menyalin piksel saat SwapEnd, jadi
+		     * surface mana pun selalu aman ditimpa. [observasi: backtrace thr backboardd allocate_buffer -> _kern_SurfaceIsReplaceable] */
+		out[0] = 1;
+		outCount = 1;
+		break;
 	case 0x1c:  /* GetDotPitch (ppi) layar 540x960 5 inci */
 		out[0] = 220;
 		outCount = 1;
