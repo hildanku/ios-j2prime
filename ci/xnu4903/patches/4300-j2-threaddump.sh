@@ -12,8 +12,7 @@ if 'j2-threaddump' not in s:
     assert s.count(a1) == 1, 'jangkar bsd_init tidak unik'
     fn = r'''
 #if defined(ARM64_BOARD_CONFIG_MT6737T) /* j2-threaddump */
-extern struct arm_saved_state *get_user_regs(thread_t);
-extern kern_return_t vm_map_read_user(vm_map_t, vm_map_address_t, void *, vm_size_t);
+extern void j2_td_task(task_t, int, const char *);
 static int
 j2_td_cb(proc_t p, void *arg)
 {
@@ -28,37 +27,7 @@ j2_td_cb(proc_t p, void *arg)
 	if (!hit || p->task == NULL) {
 		return PROC_RETURNED;
 	}
-	task_t t = p->task;
-	thread_t th;
-	int n = 0;
-	task_lock(t);
-	queue_iterate(&t->threads, th, thread_t, task_threads) {
-		struct arm_saved_state *ss = get_user_regs(th);
-		printf("j2td[%d] %s thr=%llu state=0x%x ev=0x%llx", p->p_pid, p->p_comm, (unsigned long long)th->thread_id, (unsigned)th->state,
-		    (unsigned long long)th->wait_event);
-		if (ss != NULL && is_saved_state64(ss)) {
-			arm_saved_state64_t *r = saved_state64(ss);
-			uint64_t fp = r->fp;
-			printf(" pc=0x%llx lr=0x%llx sp=0x%llx fp=0x%llx\n", r->pc, r->lr, r->sp, r->fp);
-			for (int k = 0; k < 10 && fp != 0 && (fp & 7) == 0; k++) {
-				uint64_t fr[2];
-				if (vm_map_read_user(t->map, (vm_map_address_t)fp, fr, sizeof(fr)) != KERN_SUCCESS) {
-					break;
-				}
-				printf("j2tdbt[%d] %llu %d lr=0x%llx\n", p->p_pid, (unsigned long long)th->thread_id, k, fr[1]);
-				if (fr[0] <= fp) {
-					break;
-				}
-				fp = fr[0];
-			}
-		} else {
-			printf(" (tanpa saved state 64)\n");
-		}
-		if (++n >= 24) {
-			break;
-		}
-	}
-	task_unlock(t);
+	j2_td_task(p->task, p->p_pid, p->p_comm);
 	return PROC_RETURNED;
 }
 static int j2_td_event;
@@ -106,5 +75,52 @@ j2_td_thread(void *param, wait_result_t wr)
 '''
     s = s.replace(a2, st + a2, 1)
     open(p, 'w').write(s)
+
+p = 'osfmk/kern/exception.c'
+s = open(p).read()
+if 'j2-threaddump' not in s:
+    fn = r'''
+#if defined(ARM64_BOARD_CONFIG_MT6737T) /* j2-threaddump */
+extern struct arm_saved_state *get_user_regs(thread_t);
+extern kern_return_t vm_map_read_user(vm_map_t, vm_map_address_t, void *, vm_size_t);
+void j2_td_task(task_t t, int pid, const char *comm);
+void
+j2_td_task(task_t t, int pid, const char *comm)
+{
+	thread_t th;
+	int n = 0;
+	task_lock(t);
+	queue_iterate(&t->threads, th, thread_t, task_threads) {
+		struct arm_saved_state *ss = get_user_regs(th);
+		printf("j2td[%d] %s thr=%llu state=0x%x ev=0x%llx", pid, comm, (unsigned long long)th->thread_id, (unsigned)th->state,
+		    (unsigned long long)th->wait_event);
+		if (ss != NULL && is_saved_state64(ss)) {
+			arm_saved_state64_t *r = saved_state64(ss);
+			uint64_t fp = r->fp;
+			printf(" pc=0x%llx lr=0x%llx sp=0x%llx fp=0x%llx\n", r->pc, r->lr, r->sp, r->fp);
+			for (int k = 0; k < 10 && fp != 0 && (fp & 7) == 0; k++) {
+				uint64_t fr[2];
+				if (vm_map_read_user(t->map, (vm_map_address_t)fp, fr, sizeof(fr)) != KERN_SUCCESS) {
+					break;
+				}
+				printf("j2tdbt[%d] %llu %d lr=0x%llx\n", pid, (unsigned long long)th->thread_id, k, fr[1]);
+				if (fr[0] <= fp) {
+					break;
+				}
+				fp = fr[0];
+			}
+		} else {
+			printf(" (tanpa saved state 64)\n");
+		}
+		if (++n >= 24) {
+			break;
+		}
+	}
+	task_unlock(t);
+}
+#endif
+'''
+    s = s + fn
+    open(p, 'w').write(s)
 PY
-grep -c 'j2-threaddump' bsd/kern/bsd_init.c
+grep -c 'j2-threaddump' bsd/kern/bsd_init.c osfmk/kern/exception.c
