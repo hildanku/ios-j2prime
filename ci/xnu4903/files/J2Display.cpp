@@ -1098,6 +1098,14 @@ IOMobileFramebufferUserClient::externalMethod(uint32_t selector, IOExternalMetho
 		out[0] = 0;
 		outCount = 1;
 		break;
+	case 0x12:  /* IsMainDisplay (iomfb_populate_display_infos: nilai 1 = layar utama) [observasi dyld cache] */
+		out[0] = 1;
+		outCount = 1;
+		break;
+	case 0x1c:  /* GetDotPitch (ppi) layar 540x960 5 inci */
+		out[0] = 220;
+		outCount = 1;
+		break;
 	case 8:
 		out[0] = fFB->fWidth;
 		out[1] = fFB->fHeight;
