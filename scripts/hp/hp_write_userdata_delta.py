@@ -3,6 +3,7 @@
 Pakai: python3 -I hp_write_userdata_delta.py IMG SHA256            -> hanya hitung selisih (baca)
        J2_CONFIRM_USERDATA=ya python3 -I hp_write_userdata_delta.py IMG SHA256   -> tulis; WAJIB izin user eksplisit (partisi, ukuran, sha256)."""
 import hashlib, os, subprocess, sys, tempfile, time
+from concurrent.futures import ThreadPoolExecutor
 B, BLK, G2, GRP = 4 << 20, 4096, 512, 32
 DEV, LOOP = "/dev/block/mmcblk0p29", "/dev/block/loop0"
 BY = "/dev/block/platform/mtk-msdc.0/11230000.msdc0/by-name/userdata"
@@ -32,8 +33,7 @@ def where(i):
 
 
 def local(f, i):
-    f.seek(i * B)
-    return f.read(B)
+    return os.pread(f.fileno(), B, i * B)      # aman dipakai beberapa utas
 
 
 def phone(a, c):
@@ -52,16 +52,25 @@ def phone(a, c):
 
 
 def compare(f, label):
-    bad, a = [], 0
+    """3 kelompok sekaligus: HP punya 4 inti, md5 di TWRP yang membatasi"""
+    grp, a = [], 0
     while a < N:
         c = min(GRP, N - a)
         if (a + c) * B > size:
             c = c - 1 or 1
-        for k, h in enumerate(phone(a, c)):
-            if hashlib.md5(local(f, a + k)).hexdigest() != h:
-                bad.append(a + k)
+        grp.append((a, c))
         a += c
-        print("%s %d/%d, beda %d (%.0f dtk)" % (label, a, N, len(bad), time.time() - t0), flush=True)
+
+    def one(g):
+        a, c = g
+        hp = phone(a, c)
+        return [a + k for k, h in enumerate(hp) if hashlib.md5(local(f, a + k)).hexdigest() != h]
+
+    bad = []
+    with ThreadPoolExecutor(3) as ex:
+        for (a, c), b in zip(grp, ex.map(one, grp)):
+            bad += b
+            print("%s %d/%d, beda %d (%.0f dtk)" % (label, a + c, N, len(bad), time.time() - t0), flush=True)
     return bad
 
 
@@ -72,13 +81,22 @@ if sh("grep -c mmcblk0p29 /proc/mounts") != ["0"]:
 psz = sh("cat /sys/class/block/mmcblk0p29/size")
 if not psz or int(psz[0]) * 512 < size:
     stop("image lebih besar dari partisi")
-h = hashlib.sha256()
+
+
+def sha_local():
+    h = hashlib.sha256()
+    with open(img, "rb") as g:
+        for x in iter(lambda: g.read(B), b""):
+            h.update(x)
+    return h.hexdigest()
+
+
 with open(img, "rb") as f:
-    for x in iter(lambda: f.read(B), b""):
-        h.update(x)
-    if h.hexdigest() != want:
-        stop("sha256 image lokal != harapan")
-    bad = compare(f, "periksa")
+    with ThreadPoolExecutor(1) as ex:           # hash lokal bersamaan dgn baca HP; keduanya selesai SEBELUM menulis
+        hs = ex.submit(sha_local)
+        bad = compare(f, "periksa")
+        if hs.result() != want:
+            stop("sha256 image lokal != harapan")
     print("%d potongan (%d MiB) harus ditulis" % (len(bad), len(bad) * 4))
     if os.environ.get("J2_CONFIRM_USERDATA") != "ya":
         stop("hanya periksa; tidak menulis")
