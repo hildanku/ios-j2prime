@@ -847,3 +847,6 @@ Sumber: `~/hp-logs/userdata_after23.img` (salinan selesai 17:34), diekstrak ke `
 - Pack/loader v25 (`~/hp-ready/v25`, pack md5 ac16a48042a2d76f6fdc71ed0c1cacd8, loader ae0dc0345be46ce9d7564cf50d11e424; RAM 1456 MB, cpus=1) ditulis ke cache+boot (baca-balik cocok).
 - **Uji HP #24 dimulai: reboot 17:52:11** (izin user 17:28), userdata tetap v9. Log -> `~/hp-logs/last_kmsg_pass24.bin`. Dicari: boot dgn RAM +496 MB, 30 Hz, tanpa panic tidur, Home terbaca, efek boot-arg aktivasi, sisa RAM.
 - [observasi, laporan user 18:10] Uji #24: HP sampai ke layar Hello dgn RAM 1456 MB (patch 4900 jalan di HP asli); pergantian bahasa Hello terasa jauh lebih mulus (30 Hz). Masih layar Setup; tombol Home tak bereaksi (sebab menunggu log: event tak terbaca, atau sampai ke iOS tetapi Setup.app tak ada).
+- [observasi] Uji #24 pada 18:12 (menit ke-20): HP masih hidup, melewati titik panic uji #23 (t=575 dtk). User menekan Home, Volume Down, Volume Up, lalu mengetuk (i).
+- 18:11 CI 52503751277 (SMP, patch 5000) SUKSES; kernel -> `kernel-src/built/dl52503`.
+- Paket uji #25 disiapkan di `~/hp-ready/v26` (belum ditulis): `cpus=4 j2_vsync_hz=60` (60 Hz atas permintaan user). Cmdline 254 dari maks 255 byte: argumen baru berikutnya harus menggantikan yang lama.
