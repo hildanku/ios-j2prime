@@ -876,3 +876,9 @@ Sumber: `~/hp-logs/userdata_after23.img` (salinan selesai 17:34), diekstrak ke `
 - Berikut utk SMP: penanda tahap (breadcrumb) di jalur inti sekunder + AFFINITY_INFO, diuji dgn run pendek.
 - **Uji HP #26 dimulai: reboot 19:42:58** (izin user), iOS v11 (boot kedua) + kernel v28 (cpus=1, 30 Hz). Log -> `~/hp-logs/last_kmsg_pass26.bin`.
 - 19:44 Patch 5100 (pelacak SMP): inti sekunder menulis tahap 1-9 / 0xee / 0xbad ke `j2_smp_mark`, vektor awal mencatat ESR/ELR/FAR, dan `j2cpu:` mencetaknya + AFFINITY_INFO bila inti gagal. Dugaan `arm_replace_identity_map` (peta V=P dipersempit) DIGUGURKAN: hanya aktif di KERNEL_INTEGRITY_KTRR. Rencana: run pendek `cpus=4`, akhiri dgn tombol.
+
+### *** TONGGAK: HOME SCREEN iOS 12.5.8 DI HP ASLI (uji #26, 2026-12-29 ~20:08) ***
+- [observasi, foto user] SM-G532G menampilkan layar kunci lalu home screen SpringBoard: ikon Photos, Clock, Wallet, Settings; dock Phone, Safari, Messages; 2 halaman, bisa digeser kiri/kanan. Status bar: No Service, 4:25 PM (= t~25 mnt), baterai masih merah.
+- Konfigurasi: iOS golden v11 (ForceNoBuddy, identityservicesd nonaktif, SetupDone) + kernel v28 (dl52509, cpus=1, 30 Hz, RAM 1456 MB, `enable-hactivation-ma=1`, sentuh FIFO 1 jari).
+- [observasi, laporan user] 19:45 logo Apple; masih logo sampai 20:05; layar kunci muncul TEPAT saat user menekan Home + Volume Down (tak sampai 4 dtk, uji tidak berakhir).
+- RALAT: kesimpulan "v11 penyebab macet" SALAH. [dugaan] SpringBoard sudah siap, tetapi layar masih bingkai logo terakhir dan baru digambar saat dibangunkan tombol. Mungkin berlaku juga utk uji #25.
