@@ -90,12 +90,14 @@ def build(product=None, seed=None, ramdisk=None):
             ('reg', u32(c)),                              # [OBS] reg DT Linux 0..3 = MPIDR Aff0 (MPIDR boot = 0x80000000)
             ('cpu-id', u32(c)),
             ('state', cstr('running' if c == 0 else 'stopped')),
-            ('timebase-frequency', u32(TIMEBASE_ADT)),
-            ('clock-frequency', u32(CPU_HZ)),
-            ('bus-frequency', u32(CPU_HZ // 4)),         # [GUESS]
-            ('memory-frequency', u32(CPU_HZ // 2)),      # [GUESS]
-            ('peripheral-frequency', u32(TIMEBASE)),
-            ('fixed-frequency', u32(TIMEBASE)),
+            # WAJIB u64: pe_identify_machine membaca `*(unsigned long *)value` (8 byte di arm64) walau size == 4 -> nama properti
+            # berikutnya ikut terbaca, mach_timebase_info ngawur (15625000/2349013365), semua timer userland molor puluhan jam.
+            ('timebase-frequency', u64(TIMEBASE_ADT)),
+            ('clock-frequency', u64(CPU_HZ)),
+            ('bus-frequency', u64(CPU_HZ // 4)),         # [GUESS]
+            ('memory-frequency', u64(CPU_HZ // 2)),      # [GUESS]
+            ('peripheral-frequency', u64(TIMEBASE)),
+            ('fixed-frequency', u64(TIMEBASE)),
         ]) for c in range(4)])
     arm_io = node('arm-io', [
         P(), ('device_type', cstr('mt6737t-io')),
