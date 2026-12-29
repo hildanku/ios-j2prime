@@ -832,3 +832,12 @@ KOREKSI kesimpulan uji #18: lsd TIDAK mati. [observasi, dump `last_kmsg_pass18`]
 - 16:40 Golden v10 dibuat (sha256 10957d6ca8f8a776b08025eabf86112dad2d476441adc9ca01774a9a9a5cb247), BELUM ditulis.
 - 17:19 Mulai menyalin userdata HP (p29, 3706 MiB, hanya baca) ke `~/hp-logs/userdata_after23.img` untuk membaca laporan crash (di luar git).
 - 17:28 User memberi izin uji #24 (tulis boot/cache + reboot) begitu kernel 52499946341 siap.
+
+### Analisis salinan userdata sesudah uji #23 (2026-12-29 17:34-17:40; hanya baca)
+Sumber: `~/hp-logs/userdata_after23.img` (salinan selesai 17:34), diekstrak ke `~/hp-logs/after23-var/` (di luar git). Catatan: log iOS uji #23 hilang (panic, tak ter-sync), jadi yang terbaca terutama dari uji #22.
+- [observasi] mobileactivationd.log: `internal_build: true`, `should_hactivate: false`, `Activation State: Unactivated` (uji #22, sebelum boot-arg). Syarat boot-arg `enable-hactivation-ma=1` terpenuhi; efeknya belum terbukti.
+- [observasi] `com.apple.purplebuddy.plist` terbaca iOS (iOS menambah `lastPrepareLaunchSentinel`); `IconState.plist` sudah terisi (home screen sudah disusun di belakang layar Setup).
+- [observasi] JetsamEvent: **mediaserverd 662 MB** dari total 788 MB (SpringBoard 14 MB, backboardd 5 MB). Inilah pemicu jetsam massal. mediaserverd juga SIGABRT (exception ObjC/C++ tak tertangkap di NSOperationQueue); isi exception belum diketahui.
+- [observasi] ~150 stackshot watchdog (300-540 KB) `X timed out connecting to identityservicesd` dari 17 layanan (mediaserverd, callservicesd, locationd, wifid, SpringBoard, ...): identityservicesd hidup tetapi tak menjawab.
+- [observasi] Pemakai CPU terbesar pada satu stackshot: logd 110 dtk, kernel_task 83, mediaserverd 47, SpringBoard 33, launchd 32, installd 29, ReportCrash 17.
+- [dugaan] Kandidat golden v11: `ForceNoBuddy` + nonaktifkan identityservicesd (seperti CommCenter/bluetoothd/fairplayd) agar klien gagal cepat, bukan menunggu. Kebocoran mediaserverd dicari terpisah.
