@@ -79,6 +79,9 @@ def build(product=None, seed=None, ramdisk=None):
         ('chip-id', u32(0x8960)),                        # arm-io N51AP asli = s5l8960x-io (nilai chip-id diisi iBoot; 0x8960 = S5L8960X)
         ('display-scale', u32(2)),                       # [OBS] /product artwork-scale-factor = 2 pada N51AP asli
         ('crypto-hash-method', cstr('sha1')),            # [OBS] N51AP asli: sha1
+        # libMobileGestalt membaca MAC dari sini; bila tak ada ia menunggu IONetworkController di IOKit SELAMANYA (lockdownd, wifid -> mediaserverd -> SpringBoard).
+        ('mac-address-wifi0', bytes.fromhex('024a32000001')),        # sintetis (bit locally-administered), bukan MAC HP
+        ('mac-address-bluetooth0', bytes.fromhex('024a32000002')),
     ], [node('memory-map', [P()] + ([('RAMDisk', u64(*ramdisk))] if ramdisk else []))])
     cpus = node('cpus', [P(), ('#address-cells', u32(1)), ('#size-cells', u32(0))], [
         node(f'cpu{c}', [
