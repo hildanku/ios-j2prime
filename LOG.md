@@ -771,3 +771,11 @@ KOREKSI kesimpulan uji #18: lsd TIDAK mati. [observasi, dump `last_kmsg_pass18`]
 - [observasi] Uji QEMU v8 + dl52456 dihentikan ±1712 dtk nyata (host 98°C, beban tinggi): tanpa crash, tetapi SpringBoard/mediaserverd masih menunggu lsd (`_LSContextInit`) di dump t=8051; titik crash lama BELUM tercapai -> perbaikan audio belum terbukti.
 - [observasi] **HP ditulis (atas permintaan user): userdata = root-v8j.img (sha256 baca-balik COCOK), cache/boot = pack v21 (MD5 baca-balik COCOK).** Belum di-reboot. Log tulis `~/hp-logs/write_v8.log`.
 - [observasi] Uji HP #20 dimulai: reboot 13:54:19 (v8 + v21, izin user). Log -> `~/hp-logs/last_kmsg_pass20.bin`.
+
+### Uji HP #20 (v8 + v21; 2026-12-29 13:54..14:10) - SpringBoard maju jauh, terpotong batas waktu
+- [observasi user] layar: logo Apple saja, tanpa bar. Kembali ke TWRP ±920 dtk. Volume bersih (atribut VH 0x80002100). Log `~/hp-logs/last_kmsg_pass20.bin` penuh (64 KB) di t≈530, jadi t=530..780 tak terekam.
+- [observasi] SpringBoard lolos titik macet uji #19 (`checkInAndWaitForDataMigration`). Thread utama BERJALAN (state 4) di dalam `-[UIApplication _handleDelegateCallbacks...]` (didFinishLaunching): t=300 `-[ATConnection init]`, t=530 `-[SSScreenCapturer init]` (membuat jendela screenshot).
+- [observasi] mediaserverd (pid 17) tidak tercatat keluar s/d t≈530. Respawn launchd berjalan juga di HP (pfd, misd, MobileGestaltHelper, ReportCrash).
+- [observasi] memori menipis sejak t=339: ±30 proses idle di-jetsam; sisa 11-13 ribu halaman (4 KB) = ±45-50 MB.
+- [dugaan] SpringBoard lambat, bukan macet; j2_halt=780 memotongnya.
+- Pack/loader v22 (`~/hp-ready/v22`, pack md5 44f020b5b680f24287b9acd9b3b32652, loader 3797a5d39b8ccafc66f40911210acd4f) = v21 dgn j2_halt=2700 j2_wdt=2760 j2_threaddump=1500 j2_tdevery=900. Ditulis ke HP (cache+boot, MD5 baca-balik cocok); userdata tetap v8 (sudah terpakai satu boot). Belum di-reboot.
