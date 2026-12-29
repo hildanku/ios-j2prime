@@ -897,3 +897,5 @@ Sumber: `~/hp-logs/userdata_after23.img` (salinan selesai 17:34), diekstrak ke `
 - 20:41 User memberi izin: reboot uji #27 (4 inti, singkat), tulis golden v12 ke userdata (menimpa v11), reboot uji #28 (cpus=1).
 - 20:42-20:58 Pekerjaan terputus: laptop restart; HP tak tersentuh (tetap TWRP, iOS v11 + kernel v28). 21:27 dilanjutkan.
 - CI 52528715811 (kernel v29) SUKSES. 21:29 Golden v12 selesai (`scripts/mkgolden_v12.sh`, J2_SLACK=386.0546875): v11 + PreferenceBundles (79 bundel, 395 berkas decmpfs dibongkar, semua program ada: 59 di berkas + 17 di shared cache), sha256 394ac60d909eb43f3a57e9404e0f855f994beae6705b3204965edd451ac586e5. BELUM ditulis.
+- 21:45 Kernel v29 (dl52528) dikemas dua varian: `~/hp-ready/v29smp` (cpus=4, j2_halt=240 j2_wdt=300) dan `~/hp-ready/v29` (cpus=1, 4 jam).
+- **Uji HP #27 dimulai: reboot 21:46:00** (izin user 20:41), iOS v11 + kernel v29smp, batas 5 menit; tujuan: tahap inti 1 (`j2cpu: ... tahap`). Log -> `~/hp-logs/last_kmsg_pass27.bin`.
