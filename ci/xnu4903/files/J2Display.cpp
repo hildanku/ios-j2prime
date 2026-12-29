@@ -979,13 +979,13 @@ AppleCLCD::start(IOService *provider)
 	}
 	{
 		/* Di cpus=1, CoreAnimation menggambar tiap vsync; 60 Hz menghabiskan CPU yg dibutuhkan migrasi data (proyek sweet: 1+ jam).
-		 * Default 10 Hz (bar migrasi cukup halus); `j2_vsync_hz=N` (1..60) mengubahnya. */
-		uint32_t hz = 10;
+		 * Dulu 10 Hz (masa migrasi data); kini 30 Hz agar sentuhan terasa. `j2_vsync_hz=N` (1..60) mengubahnya. */
+		uint32_t hz = 30;
 		if (PE_parse_boot_argn("j2_vsync_hz", &hz, sizeof(hz)) && (hz == 0 || hz > 60)) {
-			hz = 10;
+			hz = 30;
 		}
 		if (hz == 0) {
-			hz = 10;
+			hz = 30;
 		}
 		fVsyncUS = 1000000 / hz;
 		printf("j2fb: vsync %u Hz (%u us)\n", hz, fVsyncUS);

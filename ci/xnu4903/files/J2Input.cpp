@@ -135,6 +135,9 @@ i2c_init(void)
 	IODelay(20);
 	REG16(gI2c, I2C_SOFTRESET) = 1;
 	IODelay(20);
+	REG32(gDma, DMA_I2C3 + 0x0c) = 2;               /* AP_DMA RST: hard, lalu lepas (i2c-mt65xx.c) */
+	IODelay(50);
+	REG32(gDma, DMA_I2C3 + 0x0c) = 0;
 	REG16(gI2c, I2C_IO_CONFIG) = 0x3;               /* open drain */
 	REG16(gI2c, I2C_HS) = 0;
 	REG16(gI2c, I2C_TIMING) = 19;                   /* sumber 13,6 MHz (DT clock-frequency) / 2 / 20 = 340 kHz */
@@ -307,6 +310,9 @@ zt_poll(int *logs)
 		ev[2] &= 1;
 		ev[4 + 5] = ev[2];                  /* sub_status di luar 8 byte: anggap EXIST selama bit jari menyala */
 	}
+	if (ev[0] == 0xff && ev[1] == 0xff) {
+		return;                             /* bus belum siap (uji #23: titik palsu 65535) */
+	}
 	for (int i = 0; i < ZT_FINGERS; i++) {
 		const uint8_t *pt = ev + 4 + 8 * i;
 		bool now = (ev[2] & (1 << i)) && (pt[5] & 1) && !(pt[5] & 8);  /* EXIST dan bukan UP */
@@ -337,8 +343,7 @@ j2input_thread(void *arg __unused, wait_result_t wr __unused)
 	int touch_tries = 0, logs = 0;
 
 	printf("j2input: mulai; GPIO85=%d GPIO86=%d mode %d/%d\n", gpio_din(85), gpio_din(86), gpio_mode(85), gpio_mode(86));
-	gpio_set_mode(85, 0);              /* bootloader kita meninggalkannya di mode 1; Android memakai mode 0 */
-	gpio_set_mode(86, 0);
+	gpio_set_mode(85, 0);              /* Volume Up: percobaan, seperti Android. Home (86) dibiarkan di mode 1: terbukti terbaca di uji #22 */
 	for (uint32_t tick = 0;; tick++) {
 		IOSleep(16);
 

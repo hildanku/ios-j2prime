@@ -17,7 +17,7 @@ cstr = lambda s: s.encode() + b'\0'
 
 # RAM untuk XNU: satu blok kontigu bebas reserved. [OBS] /proc/iomem: 43030000-77ffffff bebas, ramoops di
 # 43f10000 (0xe0000), ATF 43000000-4302ffff. Mulai di 0x44000000 (di atas ramoops dan loader di 0x40004000).
-PHYS_BASE, MEM_SIZE = 0x44000000, 0x34000000        # sampai 0x77ffffff = 832 MiB
+PHYS_BASE, MEM_SIZE = 0x44000000, 0x5b000000        # sampai 0x9effffff; lubang 0x78000000-0x7fffffff: patch kernel 4900. Harus = MEM_SIZE di phase4/m3/bootargs.h
 SOC_BASE = 0x10000000                                # [OBS] periferal MT6735 mulai 0x10000000
 GIC_BASE = 0x10220000                                # [OBS] interrupt-controller@10220000 (GICv2: GICD +0x1000, GICC +0x2000)
 CPUXGPT = 0x10200000                                 # [OBS] cpuxgpt@10200000 (timer arch yang butuh dinyalakan)
@@ -120,7 +120,9 @@ def build(product=None, seed=None, ramdisk=None):
     fbcon = node('j2-fbcon', [P(), ('reg', u64(FB, FB_STRIDE * FB_H)), ('width', u32(FB_W)), ('height', u32(FB_H)),
                               ('stride', u32(FB_STRIDE))])
     # kern.maxvnodes: bawaan config xsmall = 1024; uji HP #21: tabel vnode penuh -> 17 proses idle di-jetsam (vnode-limit)
-    defaults = node('defaults', [P(), ('no-effaceable-storage', u32(1)), ('kern.maxvnodes', u32(6144))])
+    defaults = node('defaults', [P(), ('no-effaceable-storage', u32(1)), ('kern.maxvnodes', u32(6144)),
+        ('kern.secluded_mem_mb', u32(0))              # bawaan 90 MB bila RAM > 1 GB (untuk kamera)
+    ])
     # N51AP asli: device_type 'buttons', nama tombol; iPhone 5s punya Home (home-button-type tidak ada = 0).
     buttons = node('buttons', [P(), ('compatible', cstr('buttons')), ('device_type', cstr('buttons')),
                                ('button-names', cstr('hold') + cstr('menu') + cstr('voldown') + cstr('volup') + cstr('ringerab'))])

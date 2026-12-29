@@ -2,7 +2,7 @@
 """Simulasi loader M3h di host: baca pack, bangun peta memori fisik, bandingkan dengan Mach-O.
 Pakai: python3 -I scripts/verify_kernpack.py PACK KERNEL.macho"""
 import struct, sys
-KERN_LOAD, PHYS_BASE, MEM_SIZE, VIRT_BASE = 0x44004000, 0x44000000, 0x34000000, 0xfffffff007000000
+KERN_LOAD, PHYS_BASE, MEM_SIZE, VIRT_BASE = 0x44004000, 0x44000000, 0x5b000000, 0xfffffff007000000
 pack = open(sys.argv[1], 'rb').read(); kern = open(sys.argv[2], 'rb').read()
 def fnv(b):
     h = 2166136261

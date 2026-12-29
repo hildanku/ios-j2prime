@@ -812,3 +812,12 @@ KOREKSI kesimpulan uji #18: lsd TIDAK mati. [observasi, dump `last_kmsg_pass18`]
 - RE aktivasi: mobileactivationd menerima boot-arg `enable-hactivation-ma=1` hanya bila `os_variant_allows_internal_security_policies`; bendera dasarnya = commpage DEV_FIRM = `PE_i_can_has_debugger` = `/chosen/debug-enabled` (kita: 1). [dugaan kuat, belum diuji] cukup boot-arg itu.
 - Rencana uji #23: userdata tetap v9 (sudah boot sekali, mestinya cepat), hanya boot/cache baru. Golden v10 (`ForceNoBuddy`) = cadangan bila Setup masih muncul.
 - Pack/loader v24 (`~/hp-ready/v24`, kernel dl52492 = CI 52492694402, pack md5 4b56d314ce72ed3cd6886de1cd3cc513, loader d871970ef1c1986dd3bd129fe5a0c1fc) ditulis ke cache+boot (cocok). Uji #23 dimulai 17:07 (izin user), userdata v9 (boot kedua). Log -> `~/hp-logs/last_kmsg_pass23.bin`.
+
+### HASIL UJI HP #23 (v9 + v24, 17:07-17:17): **SENTUH JALAN DI iOS** (TONGGAK)
+- [observasi, foto user] Mengetuk (i) di layar Hello membuka halaman "Regulatory". Log: backboardd membuka J2HIDButtons dan J2HIDTouch (`open ... -> 1`), kode chip 0xe240, fw 4, data 0x13, koordinat wajar. Baca DMA masih gagal -> FIFO, satu jari.
+- [observasi] Boot kedua v9: Hello tampil dalam < 10 menit. Masih layar Setup; baterai masih merah kosong (baterai palsu terdaftar tetapi iOS tak memakainya; `PM notification timeout (powerd)` berulang = powerd macet). Vnode tak pernah penuh lagi.
+- [observasi] HP restart di t=575 dtk krn PANIC, bukan batas waktu: `PMRD: System Sleep` -> `IOPlatformExpert::sleepKernel+0x354` (NULL; tak ada IOCPU).
+- [observasi] Tekanan Home tak tercatat (v24 mengubah GPIO86 ke mode 0; di v23 mode 1 terbaca). User menekan Home tepat sebelum restart, jadi belum pasti sebabnya.
+- [observasi] Sangat lambat: vsync 10 Hz, 1 inti CPU, RAM tinggal ~10,6 rb halaman di t=125 dtk (jetsam massal), mediaserverd SIGABRT berulang.
+- [observasi, TWRP /proc/iomem] RAM: 0x80000000-0x9f5bffff juga RAM biasa (tak kita pakai); ATF 0x9f5c0000+; lubang 0x78000000-0x7fffffff.
+- Patch 4900 (belum diuji): RAM s/d 0x9effffff (+496 MB; lubang tak dilepas dan tidak pa_valid; halaman dikunci 4 KB; `kern.secluded_mem_mb`=0), sistem tak pernah tidur. Juga: vsync 30 Hz, GPIO86 dibiarkan, reset AP_DMA saat init. Loader/ADT MEM_SIZE baru WAJIB dgn kernel >= 4900.
