@@ -866,3 +866,11 @@ Sumber: `~/hp-logs/userdata_after23.img` (salinan selesai 17:34), diekstrak ke `
 - [observasi, laporan user] Uji #25: 18:54 logo Samsung; 18:55:56 logo Apple tanpa bar (2 mnt 10 dtk sesudah reboot) = kernel SMP boot sampai backboardd. Jumlah inti hidup: menunggu log.
 - 19:0x Kernel v27 (CI 52509756128, dl52509) dikemas ke `~/hp-ready/v27` (de90a8aa036855baea3b70b6095fe846 pack, e992d4d7cc99465142ad3101725dbdc9 loader), belum ditulis.
 - [observasi, laporan user ~19:09] Uji #25 menit ke-16: masih logo Apple.
+
+### HASIL UJI HP #25 (iOS v11 + kernel v26, 18:53-19:26): SMP GAGAL, tertahan di logo Apple
+- [observasi] `j2cpu: inti 1 TIDAK menyala (kr 0 psci 0 init 0, 3000 ms)`, `1 dari 4 inti jalan`: PSCI CPU_ON menjawab sukses tetapi inti 1 tak pernah mencapai `J2CPU::initCPU`. RALAT: pernyataan "4 inti stabil" saat uji berjalan SALAH (disimpulkan tanpa log).
+- [observasi] 408x `cpu_signal failed in DebuggerXCallEnter` (tiap stackshot menunggu inti yang tak ada); hanya 2 swap layar (uji lain >= 24). Tanpa panic; jetsam hanya batas per-proses (callservicesd 16 MB, 5x).
+- [observasi] mediaserverd keluar 1x dgn xstat=0x100 (bukan SIGABRT berulang seperti #23) dan tanpa jetsam karena memori.
+- [dugaan] Penyebab tertahan di logo: keadaan "4 inti dijanjikan, 1 jalan". Peran golden v11 (identityservicesd nonaktif) dan 60 Hz BELUM bisa dipisahkan.
+- Paket v28 = kernel dl52509 (tombol akhiri uji: tahan Home + Volume Down) + `cpus=1`, 30 Hz; ditulis ke cache+boot untuk uji #26. userdata tetap v11.
+- Berikut utk SMP: penanda tahap (breadcrumb) di jalur inti sekunder + AFFINITY_INFO, diuji dgn run pendek.
