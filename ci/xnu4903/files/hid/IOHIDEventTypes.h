@@ -25,7 +25,6 @@
 #ifndef _IOKIT_IOHIDEVENTTYPES_H
 #define _IOKIT_IOHIDEVENTTYPES_H /* { */
 
-#include <TargetConditionals.h>
 #include <IOKit/IOTypes.h>
 
 #define IOHIDEventTypeMask(type) (1LL<<type)

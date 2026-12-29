@@ -24,7 +24,6 @@
 #ifndef _IOKIT_IOHIDEVENT_H
 #define _IOKIT_IOHIDEVENT_H
 
-#include <TargetConditionals.h>
 #if KERNEL
 #include <libkern/c++/OSObject.h>
 #include <libkern/c++/OSArray.h>

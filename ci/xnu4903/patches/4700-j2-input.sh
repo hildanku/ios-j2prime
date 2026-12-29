@@ -15,6 +15,12 @@ b = s.index('    result = super::init();', a)
 s = s[:a] + s[b:]
 open(p, 'w', encoding='latin-1').write(s)
 
+# xnu dibangun dgn -Weverything -Werror; kode IOHIDFamily (dan driver ini) dikecualikan dari warning
+for f in ('J2Input', 'j2hid/J2HID', 'j2hid/IOHIDEvent', 'j2hid/IOHIDEventServiceQueue', 'j2hid/IOHIDEventServiceUserClient'):
+    p = 'iokit/Kernel/%s.cpp' % f
+    s = open(p, encoding='latin-1').read()
+    open(p, 'w', encoding='latin-1').write('#pragma clang diagnostic ignored "-Weverything"\n' + s)
+
 p = 'iokit/conf/files'
 s = open(p).read()
 if 'J2Input.cpp' not in s:
