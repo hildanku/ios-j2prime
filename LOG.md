@@ -894,3 +894,6 @@ Sumber: `~/hp-logs/userdata_after23.img` (salinan selesai 17:34), diekstrak ke `
 - [observasi] SpringBoard (pid 41) dan backboardd (pid 45) TIDAK pernah restart s/d 16:28:22 waktu iOS; tak ada laporan crash Settings. RALAT: dugaan "SpringBoard restart saat Settings dibuka" tak didukung. [dugaan] layar terkunci otomatis karena Settings lama terbuka.
 - [observasi] Menonaktifkan identityservicesd TIDAK menghilangkan `timed out connecting to identityservicesd` (~96 stackshot); dugaan "klien gagal cepat" SALAH. imagent dan rapportd membengkak ~90-100 MB; mediaserverd kini ~10 MB (dari 662 MB), sebabnya belum jelas.
 - [observasi] `PreferenceBundles` (77 MB) tidak ada di image; ruang bebas image ~450 MB. Kandidat golden v12: kembalikan PreferenceBundles.
+- 20:41 User memberi izin: reboot uji #27 (4 inti, singkat), tulis golden v12 ke userdata (menimpa v11), reboot uji #28 (cpus=1).
+- 20:42-20:58 Pekerjaan terputus: laptop restart; HP tak tersentuh (tetap TWRP, iOS v11 + kernel v28). 21:27 dilanjutkan.
+- CI 52528715811 (kernel v29) SUKSES. 21:29 Golden v12 selesai (`scripts/mkgolden_v12.sh`, J2_SLACK=386.0546875): v11 + PreferenceBundles (79 bundel, 395 berkas decmpfs dibongkar, semua program ada: 59 di berkas + 17 di shared cache), sha256 394ac60d909eb43f3a57e9404e0f855f994beae6705b3204965edd451ac586e5. BELUM ditulis.
