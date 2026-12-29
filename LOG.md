@@ -887,3 +887,4 @@ Sumber: `~/hp-logs/userdata_after23.img` (salinan selesai 17:34), diekstrak ke `
 - [observasi, log #26] Tanpa panic; jetsam hanya batas per-proses: callservicesd (5x), sharingd (2x, batas 14); mediaserverd dibunuh 1x (xstat=0x9).
 - Kernel berikut (v29): Home otomatis bila gambar diam 25 dtk sesudah t=150 dtk (maks 8x, berhenti bila layar berubah atau tombol dipakai); `j2_halt=14400 j2_wdt=14460` (4 jam; akhiri dgn Home + Volume Down 4 dtk).
 - CI 52523293047 (pelacak SMP) SUKSES. 20:15 mulai menyalin userdata ke `~/hp-logs/userdata_after26.img` (hanya baca) utk laporan crash Settings/SpringBoard.
+- 20:18 Salinan userdata_after26 putus di 1,05 GB (USB sesaat; HP tetap di TWRP), dilanjutkan per 128 MiB dgn pengulangan.
