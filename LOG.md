@@ -779,3 +779,4 @@ KOREKSI kesimpulan uji #18: lsd TIDAK mati. [observasi, dump `last_kmsg_pass18`]
 - [observasi] memori menipis sejak t=339: ±30 proses idle di-jetsam; sisa 11-13 ribu halaman (4 KB) = ±45-50 MB.
 - [dugaan] SpringBoard lambat, bukan macet; j2_halt=780 memotongnya.
 - Pack/loader v22 (`~/hp-ready/v22`, pack md5 44f020b5b680f24287b9acd9b3b32652, loader 3797a5d39b8ccafc66f40911210acd4f) = v21 dgn j2_halt=2700 j2_wdt=2760 j2_threaddump=1500 j2_tdevery=900. Ditulis ke HP (cache+boot, MD5 baca-balik cocok); userdata tetap v8 (sudah terpakai satu boot). Belum di-reboot.
+- [observasi] Uji HP #21 dimulai: reboot 14:12:51 (v8 + v22, izin user). Log -> `~/hp-logs/last_kmsg_pass21.bin`.
