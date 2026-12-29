@@ -853,3 +853,11 @@ Sumber: `~/hp-logs/userdata_after23.img` (salinan selesai 17:34), diekstrak ke `
 - 18:18 Paket v26 jadi (`~/hp-ready/v26`, pack md5 795d7374c776c307376efb545371f6a5, loader e992d4d7cc99465142ad3101725dbdc9), belum ditulis.
 - 18:19 User memberi izin: tulis golden v11 ke userdata (p29, sha256 d66c1c01...f476), tulis paket boot/cache, reboot uji #25.
 - 18:21 Permintaan user (durasi uji lebih pendek): kombinasi **tahan Home + Volume Down ~4 dtk = akhiri uji** (unmount bersih, WDT berhenti ditendang, kembali ke TWRP); patch 3300/3700 + `J2Input.cpp`. Batas 30 menit dipertahankan utk boot pertama v11 (uji #22: Hello baru muncul menit ke-19).
+
+### HASIL UJI HP #24 (iOS v9 + kernel v25, 17:52-18:24): RAM, 30 Hz, anti-tidur, dan TOMBOL terbukti
+- [observasi] Berjalan penuh sampai j2_halt (t=1800 dtk), tanpa panic. Kembali ke TWRP 18:24:17. Log 65570 B (penuh 64 KB; baris `unmount selesai` tak terekam karena log penuh atau belum sampai).
+- [observasi] RAM: 331568 halaman bebas (1295 MB) vs 207187 (809 MB) di uji #21. **Tak ada satu pun jetsam** dalam rentang log (uji #22/#23: puluhan).
+- [observasi] **Tombol sampai ke iOS** (`1 clients`): Home 48x, Volume Up 5x, Volume Down 10x. Volume Up kini terbaca (GPIO85 mode 0). Home tak berefek di layar Hello [dugaan: tugasnya membuka Setup.app, yang tak ada di image].
+- [observasi] Sentuh: DMA masih gagal, FIFO satu jari berfungsi. Masih layar Setup; status aktivasi uji #24 TIDAK terbaca (pencarian di HP terlalu lambat, dihentikan 18:29).
+- 18:22 Keputusan user: uji #25 memakai iOS v11 + kernel **v26** (4 inti, 60 Hz), bukan menunggu v27. CI 52509756128 (v27: tombol akhiri uji) tetap jalan utk uji berikutnya.
+- 18:30 Mulai menulis golden v11 ke userdata p29 (izin user; sha256 image dicek ulang cocok). Log: `~/hp-logs/write_v11.log`.
