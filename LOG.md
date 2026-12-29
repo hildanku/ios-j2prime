@@ -874,3 +874,4 @@ Sumber: `~/hp-logs/userdata_after23.img` (salinan selesai 17:34), diekstrak ke `
 - [dugaan] Penyebab tertahan di logo: keadaan "4 inti dijanjikan, 1 jalan". Peran golden v11 (identityservicesd nonaktif) dan 60 Hz BELUM bisa dipisahkan.
 - Paket v28 = kernel dl52509 (tombol akhiri uji: tahan Home + Volume Down) + `cpus=1`, 30 Hz; ditulis ke cache+boot untuk uji #26. userdata tetap v11.
 - Berikut utk SMP: penanda tahap (breadcrumb) di jalur inti sekunder + AFFINITY_INFO, diuji dgn run pendek.
+- **Uji HP #26 dimulai: reboot 19:42:58** (izin user), iOS v11 (boot kedua) + kernel v28 (cpus=1, 30 Hz). Log -> `~/hp-logs/last_kmsg_pass26.bin`.
