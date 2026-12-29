@@ -747,3 +747,13 @@ KOREKSI kesimpulan uji #18: lsd TIDAK mati. [observasi, dump `last_kmsg_pass18`]
 - [RE + observasi] SpringBoard juga punya thread yg menunggu layanan IOKit `AppleDiagnosticDataAccessReadOnly` (properti `AppleDiagnosticDataSysCfg`) -> patch 4600 (kosong). Patch 4300: 20 frame, dump ulang SpringBoard/backboardd/mediaserverd/lockdownd. CI 52456302174 (berjalan).
 - Pack v19 (`~/hp-ready/v19`, pack md5 8d6002abe85f46cd89fe66b61604b334, loader a72f1f3c179f93536c256cee707f05ed) = kernel dl52436 + ADT MAC; belum ditulis ke HP.
 - Berikut: (1) kenapa launchd tak me-respawn; (2) sebab SIGTRAP mediaserverd; (3) uji kernel CI baru di QEMU. HP di TWRP (userdata=v5, cache/boot=v18).
+
+### Penyebab launchd tak menghidupkan ulang layanan: `mach_timebase_info` ngawur (2026-12-29)
+- [observasi] launchd memutuskan boleh spawn, lalu memasang timer jeda ±10 dtk. Tenggat yang sampai ke kernel `0x15f58c160a1` (1,5e12 detak); `mach_absolute_time` beberapa menit kemudian baru 2,6e10. Timer tak berbunyi selama diamati.
+- [observasi] `rtclock_timebase_const` di memori kernel = 15625000/2349013365, seharusnya 1000/13 untuk 13 MHz.
+- **Penyebab:** `timebase-frequency` di ADT kita u32, sedangkan `pe_identify_machine` membaca `*(unsigned long *)value` (8 byte) walau size 4. Empat byte nama properti berikutnya (`cloc`) menjadi 32 bit atas frekuensi. `rtclock_sec_divisor` dipotong ke 32 bit sehingga jam kernel sendiri tampak benar; yang salah hanya konversi di userland.
+- **Perbaikan:** semua properti `*-frequency` di `scripts/mkadt_j2.py` kini u64 (commit 805cad9). Tanpa build kernel.
+- [observasi, QEMU v7 + dl52436] timebase = 1000/13; `bluetoothd` di-spawn ulang 5x dalam ±220 dtk (sebelumnya selalu 1x).
+- [dugaan] HP terkena bug yang sama (ADT 26 MHz juga u32); jadi pack v1..v19 semuanya memuat timer userland yang salah.
+- Alat: `scripts/gdb/j2_launchdq.py` (keputusan spawn), `scripts/gdb/j2_ldtimer.py` (timer kevent launchd; hasil TIMER-THROTTLE bernama aneh = proses lain di VA sama, abaikan).
+- Pack v20 (`~/hp-ready/v20`, pack md5 a7a85a4eec7179e8ca7f7f9e2b082787, loader a72f1f3c179f93536c256cee707f05ed) = dl52436 + MAC + timebase benar; belum ditulis ke HP.
