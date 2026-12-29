@@ -7,16 +7,18 @@ Repo ini PUBLIK: jangan menulis keterangan pribadi user, serial/IMEI/MAC asli, a
 iOS 12.5.8 (userland iPhone6,1, build 16H88) di Samsung SM-G532G (J2 Prime, MT6737T) dengan kernel xnu-4903 buatan sendiri, sampai bisa dipakai (home screen, sentuh, tombol).
 
 ## Keadaan sekarang
-- [observasi] Uji #22 (v9 + v23): layar "Hello" lagi, lalu putih kosong. Tombol Home/Vol Down terbaca kernel tetapi backboardd tak membuka layanan HID; sentuh timeout karena clock I2C salah. Rincian: LOG.md.
-- HP: di TWRP; `userdata` = golden **v9**; `cache` + `boot` = v23 (lama).
-- Kernel perbaikan: CI 52492694402 (IOCFPlugInTypes, I2C 340 kHz, 5 jari, baterai palsu). Boot-arg baru `j2_battery=1 enable-hactivation-ma=1`; ADT `kern.maxvnodes` 6144.
+- [observasi] **Sentuh (1 jari), tombol Home/Volume, RAM 1,3 GB, 30 Hz, dan anti-tidur terbukti di HP** (uji #23/#24). Sampai uji #24 layar masih Setup "Hello".
+- HP: `userdata` = golden **v11** (ForceNoBuddy + identityservicesd nonaktif); `cache` + `boot` = **v26** (kernel dl52503 = CI 52503751277, SMP `cpus=4`, 60 Hz).
+- Uji #25 dimulai 18:53:46 (2026-12-29). Log -> `~/hp-logs/last_kmsg_pass25.bin`.
+- Kernel v27 (CI 52509756128): tahan Home + Volume Down ~4 dtk = akhiri uji; belum dikemas.
 
 ## Langkah berikut (urut)
-1. Unduh kernel CI 52492694402 -> `scripts/build_m3h.sh` -> `~/hp-ready/v24` -> `hp_flash_bootcache.sh` -> minta izin reboot -> uji #23.
-2. Di log cari: `j2hid: ... open by` (backboardd membuka layanan), `j2input: kode chip` (harapan 0xe240), `j2input: jari`, `j2batt`.
-3. Bila Setup masih tampil: tulis golden v10 (`~/ipsw-j2-iphone6-1/root-v10j.img`, `ForceNoBuddy`; butuh izin eksplisit).
-4. RAM: uji #22 sempat tinggal ~41 MB dan mediaserverd dibunuh; cari penghematan.
-5. Ditunda atas permintaan user: multi-core. Prioritas rendah: CommCenter/modem, fairplayd.
+1. Baca log uji #25: `j2cpu:` (inti hidup?), panic, `killing_`, tombol/sentuh.
+2. Bila gagal boot karena SMP: `cpus=1` di `phase4/m3/bootargs.h` (kernel sama), kemas ulang.
+3. Bila masih "Hello": cek status aktivasi (`mobileactivationd.log`: `should_hactivate`, `Activation State`); boot-arg `enable-hactivation-ma=1` sudah dipasang.
+4. mediaserverd: 662 MB + SIGABRT (NSException di NSOperationQueue); cari isi exception.
+5. Baca DMA sentuh (5 jari) masih gagal; baterai palsu terdaftar tetapi UI masih merah (powerd?).
+6. Cmdline 254/255 byte: argumen baru harus menggantikan yang lama.
 
 ## Akar masalah yang sudah selesai (jangan diulang)
 | Gejala | Sebab | Perbaikan |

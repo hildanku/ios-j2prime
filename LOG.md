@@ -861,3 +861,5 @@ Sumber: `~/hp-logs/userdata_after23.img` (salinan selesai 17:34), diekstrak ke `
 - [observasi] Sentuh: DMA masih gagal, FIFO satu jari berfungsi. Masih layar Setup; status aktivasi uji #24 TIDAK terbaca (pencarian di HP terlalu lambat, dihentikan 18:29).
 - 18:22 Keputusan user: uji #25 memakai iOS v11 + kernel **v26** (4 inti, 60 Hz), bukan menunggu v27. CI 52509756128 (v27: tombol akhiri uji) tetap jalan utk uji berikutnya.
 - 18:30 Mulai menulis golden v11 ke userdata p29 (izin user; sha256 image dicek ulang cocok). Log: `~/hp-logs/write_v11.log`.
+- 18:53 Golden v11 selesai ditulis ke userdata (sha256 baca-balik cocok). Kernel v26 ditulis ke cache+boot (MD5 cocok).
+- **Uji HP #25 dimulai: reboot 18:53:46** (izin user 18:19), iOS v11 (boot pertama) + kernel v26 (`cpus=4 j2_vsync_hz=60`). Log -> `~/hp-logs/last_kmsg_pass25.bin`; perkiraan kembali ke TWRP 19:25. Dicari: `j2cpu: inti N HIDUP`, Setup terlewati (ForceNoBuddy / aktivasi), home screen.
