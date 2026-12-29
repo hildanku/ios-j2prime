@@ -906,3 +906,5 @@ Sumber: `~/hp-logs/userdata_after23.img` (salinan selesai 17:34), diekstrak ke `
 - [observasi] j2_halt=240 bekerja: volume bersih, HP kembali 21:51:25. Home otomatis menekan 3x (t=150, 182, 219) tetapi `layar bangun` tak tercatat (keadaan 1 dari 4 inti; perlu dilihat lagi di uji #28).
 - 21:52 Mulai menulis golden v12 ke userdata p29 (izin user 20:41; sha256 394ac60d...86e5 dicek ulang cocok).
 - 21:55 Perbaikan SMP (`J2CPU.cpp`): sesudah CPU_ON, nyalakan daya inti lewat SPM 0x10006000 (urutan `spm_mtcmos_ctrl_cpuN` kernel vendor MT6735; PWR_CON 0x218/0x21c/0x220, L1_PDN 0x264/0x26c/0x274, PWR_STATUS 0x60c/0x610 bit 12/11/10, kunci 0xb16<<16|1). Alamat SPM cocok dgn device tree HP (`sleep@10006000`). Sumber dibaca: github nasreirma/android_kernel_zte_blade_a610 `drivers/misc/mediatek/base/power/mt6735/mt_spm_mtcmos.c`. Belum diuji.
+- Golden v12 selesai ditulis (sha256 baca-balik cocok). Kernel v29 (cpus=1, Home otomatis, 4 jam) ditulis ke cache+boot (MD5 cocok).
+- **Uji HP #28 dimulai: reboot 22:18:36** (izin user 20:41), iOS v12 (boot pertama) + kernel v29. Log -> `~/hp-logs/last_kmsg_pass28.bin`. Diakhiri user dgn Home + Volume Down 4 dtk.
