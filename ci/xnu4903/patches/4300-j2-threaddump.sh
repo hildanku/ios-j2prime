@@ -1,7 +1,7 @@
 #!/bin/bash
 # Dijalankan dalam xnu/ (SETELAH 3700). Boot-arg `j2_threaddump=<detik>`: pada detik itu sejak kernel mulai, cetak untuk proses
 # SpringBoard, backboardd, containermanagerd, com.apple.datamigrator (nama proses, p_comm 16 huruf) tiap thread: `j2td[pid] tid state wait_event
-# pc lr sp fp` + rantai frame fp (<=10) yang dibaca lewat vm_map_read_user. Tujuan: tahu SpringBoard/backboardd MENUNGGU apa (stackshot tanpa
+# pc lr sp fp` + rantai frame fp (<=20) yang dibaca lewat vm_map_read_user. Tujuan: tahu SpringBoard/backboardd MENUNGGU apa (stackshot tanpa
 # ReportCrash). Simbolisasi offline: slide cache dicari dgn mencocokkan pc blok mach_msg_trap. Tanpa boot-arg: tak ada efek. Hanya MT6737T.
 set -euo pipefail
 python3 - <<'PY'
@@ -17,9 +17,9 @@ static int
 j2_td_cb(proc_t p, void *arg)
 {
 	static const char *names[] = { "SpringBoard", "backboardd", "containermanage", "com.apple.datam", "mediaserverd", "com.apple.migrat", "lsd", "accountsd", "installcoordinat", NULL };
-	static const char *brief[] = { "SpringBoard", "lsd", "com.apple.datam", "com.apple.migrat", NULL };
+	static const char *brief[] = { "SpringBoard", "backboardd", "mediaserverd", "lockdownd", NULL };
 	int i, hit = 0;
-	const char **tab = (arg != NULL) ? brief : names;     /* arg != NULL: dump ulang ringkas (hanya proses migrasi) */
+	const char **tab = (arg != NULL) ? brief : names;     /* arg != NULL: dump ulang ringkas */
 	for (i = 0; tab[i] != NULL; i++) {
 		/* "lsd" harus tepat (bukan lsdiconservice) */
 		if (strncmp(p->p_comm, tab[i], strlen(tab[i])) == 0 && (strcmp(tab[i], "lsd") != 0 || p->p_comm[3] == 0)) {
@@ -116,7 +116,7 @@ j2_td_task(task_t t, int pid, const char *comm)
 			arm_saved_state64_t *r = saved_state64(ss);
 			uint64_t fp = r->fp;
 			printf(" pc=0x%llx lr=0x%llx sp=0x%llx fp=0x%llx\n", r->pc, r->lr, r->sp, r->fp);
-			for (int k = 0; k < 10 && fp != 0 && (fp & 7) == 0; k++) {
+			for (int k = 0; k < 20 && fp != 0 && (fp & 7) == 0; k++) {
 				uint64_t fr[2];
 				if (vm_map_read_user(t->map, (vm_map_address_t)fp, fr, sizeof(fr)) != KERN_SUCCESS) {
 					break;
