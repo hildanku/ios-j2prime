@@ -39,6 +39,59 @@ j2_psci_cpu_on(uint64_t fn, uint64_t target, uint64_t entry)
 	return (int32_t)x0;
 }
 
+/*
+ * Daya inti (MTCMOS) lewat SPM 0x10006000. Uji HP #27: sesudah PSCI CPU_ON, AFFINITY_INFO = 2 (ON_PENDING) dan inti tak menjalankan apa pun;
+ * di MT6735/MT6737 kernel yang mengalirkan dayanya. Urutan = spm_mtcmos_ctrl_cpuN(STA_POWER_ON) kernel vendor MT6735.
+ * Semua tunggu dibatasi; hasil: 0 = ok, 1 = PWR_STATUS tak naik, 2 = SRAM L1 tak bangun, 3 = pemetaan gagal.
+ */
+extern "C" vm_offset_t ml_io_map(vm_offset_t phys_addr, vm_size_t size);
+#define SPM32(o) (*(volatile uint32_t *)(spm + (o)))
+static int
+j2_core_power_on(unsigned int cpu, uint32_t *before, uint32_t *after)
+{
+	static const uint16_t con[4] = { 0x200, 0x218, 0x21c, 0x220 };
+	static const uint16_t l1[4] = { 0x25c, 0x264, 0x26c, 0x274 };
+	static volatile uint8_t *spm;
+	if (spm == NULL) {
+		spm = (volatile uint8_t *)ml_io_map(0x10006000UL, 0x1000);
+	}
+	if (spm == NULL || cpu == 0 || cpu > 3) {
+		return 3;
+	}
+	uint32_t sta = 1u << (13 - cpu);                 /* CPU1 = 12, CPU2 = 11, CPU3 = 10 */
+	uint32_t c = con[cpu];
+	int err = 0, i;
+	SPM32(0x000) = (0xb16u << 16) | 1;               /* buka kunci tulis register daya */
+	*before = SPM32(c);
+	SPM32(c) |= 1u << 2;                             /* PWR_ON */
+	IODelay(1);
+	SPM32(c) |= 1u << 3;                             /* PWR_ON_2ND */
+	for (i = 0; i < 10000 && !((SPM32(0x60c) & sta) && (SPM32(0x610) & sta)); i++) {
+		IODelay(1);
+	}
+	if (i == 10000) {
+		err = 1;
+	} else {
+		SPM32(c) &= ~(1u << 1);                  /* PWR_ISO */
+		SPM32(l1[cpu]) &= ~1u;                   /* L1_PDN */
+		for (i = 0; i < 10000 && (SPM32(l1[cpu]) & (1u << 8)); i++) {
+			IODelay(1);
+		}
+		if (i == 10000) {
+			err = 2;
+		} else {
+			IODelay(1);
+			SPM32(c) |= 1u << 6;             /* SRAM_ISOINT_B */
+			SPM32(c) &= ~(1u << 5);          /* SRAM_CKISO */
+			SPM32(c) &= ~(1u << 4);          /* PWR_CLK_DIS */
+			SPM32(c) |= 1u << 0;             /* PWR_RST_B: inti lepas dari reset */
+		}
+	}
+	__asm__ volatile ("dsb sy");
+	*after = SPM32(c);
+	return err;
+}
+
 class J2CPU : public IOCPU {
 	OSDeclareDefaultStructors(J2CPU);
 	const OSSymbol *fName;
@@ -46,6 +99,8 @@ class J2CPU : public IOCPU {
 public:
 	volatile uint32_t fInitialized;
 	int32_t fPsci;
+	int fPower;
+	uint32_t fPwrBefore, fPwrAfter;
 	bool startCore(IOService *nub, unsigned int num);
 	processor_t processor(void) { return machProcessor; }
 	virtual void initCPU(bool boot) override;
@@ -112,7 +167,11 @@ J2CPU::startCPU(vm_offset_t start_paddr __unused, vm_offset_t arg_paddr __unused
 	if (fPsci == -1) {                               /* NOT_SUPPORTED: ATF lama hanya kenal SMC32 */
 		fPsci = j2_psci_cpu_on(0x84000003ULL, fPhys, entry);
 	}
-	return fPsci == 0 ? KERN_SUCCESS : KERN_FAILURE;
+	fPower = -1;
+	if (fPsci == 0) {
+		fPower = j2_core_power_on(fPhys, &fPwrBefore, &fPwrAfter);
+	}
+	return fPsci == 0 && fPower == 0 ? KERN_SUCCESS : KERN_FAILURE;
 }
 
 void
@@ -148,8 +207,8 @@ j2cpu_thread(void *arg __unused, wait_result_t wr __unused)
 		}
 		bool ok = c->fInitialized && j2_cpu_signal_is_enabled((int)i);
 		alive += ok;
-		printf("j2cpu: inti %u %s (kr %d psci %d init %u, %d ms)\n", i, ok ? "HIDUP" : "TIDAK menyala", kr, c->fPsci,
-		    c->fInitialized, ms);
+		printf("j2cpu: inti %u %s (kr %d psci %d daya %d [0x%x -> 0x%x] init %u, %d ms)\n", i, ok ? "HIDUP" : "TIDAK menyala", kr,
+		    c->fPsci, c->fPower, c->fPwrBefore, c->fPwrAfter, c->fInitialized, ms);
 		if (!ok) {
 			/* baris cache bersih milik kita dibuang dulu: inti sekunder menulis dgn cache mati */
 			FlushPoC_DcacheRegion((vm_offset_t)&j2_smp_mark[i][0], 64);
