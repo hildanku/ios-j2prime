@@ -850,3 +850,6 @@ Sumber: `~/hp-logs/userdata_after23.img` (salinan selesai 17:34), diekstrak ke `
 - [observasi] Uji #24 pada 18:12 (menit ke-20): HP masih hidup, melewati titik panic uji #23 (t=575 dtk). User menekan Home, Volume Down, Volume Up, lalu mengetuk (i).
 - 18:11 CI 52503751277 (SMP, patch 5000) SUKSES; kernel -> `kernel-src/built/dl52503`.
 - Paket uji #25 disiapkan di `~/hp-ready/v26` (belum ditulis): `cpus=4 j2_vsync_hz=60` (60 Hz atas permintaan user). Cmdline 254 dari maks 255 byte: argumen baru berikutnya harus menggantikan yang lama.
+- 18:18 Paket v26 jadi (`~/hp-ready/v26`, pack md5 795d7374c776c307376efb545371f6a5, loader e992d4d7cc99465142ad3101725dbdc9), belum ditulis.
+- 18:19 User memberi izin: tulis golden v11 ke userdata (p29, sha256 d66c1c01...f476), tulis paket boot/cache, reboot uji #25.
+- 18:21 Permintaan user (durasi uji lebih pendek): kombinasi **tahan Home + Volume Down ~4 dtk = akhiri uji** (unmount bersih, WDT berhenti ditendang, kembali ke TWRP); patch 3300/3700 + `J2Input.cpp`. Batas 30 menit dipertahankan utk boot pertama v11 (uji #22: Hello baru muncul menit ke-19).

@@ -15,6 +15,8 @@ extern uint64_t mach_absolute_time(void);
 extern void thread_terminate_self(void);   /* di thread.h hanya utk MACH_KERNEL_PRIVATE */
 extern vm_offset_t ml_io_map(vm_offset_t phys_addr, vm_size_t size);
 static int j2_hb_event;
+extern volatile uint32_t j2_halt_now, j2_halt_done;
+volatile uint32_t j2_halt_now, j2_halt_done;	/* 1 = akhiri uji sekarang (tombol, J2Input.cpp) / 1 = volume sudah bersih */
 static void
 j2_hb_thread(void *param, wait_result_t wr)
 {
@@ -37,7 +39,7 @@ j2_hb_thread(void *param, wait_result_t wr)
 		if (i < 90 || !(i % 30)) {
 			printf("j2hb[%d] t=%llu ms\n", i, (unsigned long long)(ns / 1000000ull));
 		}
-		if (rgu && (uint32_t)(i * 2) < wdt) {
+		if (rgu && !(j2_halt_now && j2_halt_done) && (uint32_t)(i * 2) < wdt) {
 			*(volatile uint32_t *)(rgu + 0x08) = 0x1971;
 		}
 		assert_wait_timeout((event_t)&j2_hb_event, THREAD_UNINT, 2000, NSEC_PER_MSEC);

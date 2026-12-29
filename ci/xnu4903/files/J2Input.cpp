@@ -17,6 +17,7 @@
 
 extern "C" vm_offset_t ml_io_map(vm_offset_t phys_addr, vm_size_t size);
 extern "C" void j2_hid_key(int key, int down);
+extern "C" volatile uint32_t j2_halt_now;      /* bsd_init.c (patch 3300/3700) */
 extern "C" void j2_hid_touch(int finger, int down, int x, int y);
 
 #define PA_PERICFG  0x10002000UL
@@ -340,7 +341,7 @@ j2input_thread(void *arg __unused, wait_result_t wr __unused)
 {
 	bool prev[4] = { false, false, false, false };
 	bool touch_ok = false;
-	int touch_tries = 0, logs = 0;
+	int touch_tries = 0, logs = 0, combo = 0;
 
 	printf("j2input: mulai; GPIO85=%d GPIO86=%d mode %d/%d\n", gpio_din(85), gpio_din(86), gpio_mode(85), gpio_mode(86));
 	gpio_set_mode(85, 0);              /* Volume Up: percobaan, seperti Android. Home (86) dibiarkan di mode 1: terbukti terbaca di uji #22 */
@@ -360,6 +361,13 @@ j2input_thread(void *arg __unused, wait_result_t wr __unused)
 				j2_hid_key(i, cur[i]);
 				prev[i] = cur[i];
 			}
+		}
+
+		/* Home + Volume Down ditahan ~4 dtk: akhiri uji (unmount bersih lalu reset ke TWRP) */
+		combo = (cur[2] && cur[3]) ? combo + 1 : 0;
+		if (combo == 200 && !j2_halt_now) {
+			printf("j2input: Home + Volume Down -> akhiri uji\n");
+			j2_halt_now = 1;
 		}
 
 		if (touch_ok) {

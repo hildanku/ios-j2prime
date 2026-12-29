@@ -4,6 +4,7 @@
 #     Tanpa ini HFS kotor: boot berikut menolak mount rw ('hfs_mounthfsplus: cannot mount dirty non-journaled volumes') dan runtime memuntahkan
 #     'BlockMarkFreeInternal ... unallocated blocks' (bitmap alokasi tak ikut tertulis).
 #  2. boot-arg j2_hfsdirty=1: izinkan mount rw volume kotor (DIAGNOSTIK; volume mungkin tak konsisten!). Default mati.
+#  Berhenti lebih awal: tahan Home + Volume Down ~4 dtk (J2Input.cpp mengisi j2_halt_now) -> volume bersih -> WDT tak ditendang lagi -> TWRP.
 # Hanya MT6737T. Idempoten.
 set -euo pipefail
 python3 - <<'PY'
@@ -41,7 +42,7 @@ j2_halt_thread(void *param, wait_result_t wr)
 	}
 	for (;;) {
 		absolutetime_to_nanoseconds(mach_absolute_time(), &ns);
-		if (ns / 1000000000ull >= sec) {
+		if (ns / 1000000000ull >= sec || j2_halt_now) {
 			break;
 		}
 		assert_wait_timeout((event_t)&j2_halt_event, THREAD_UNINT, 1000, NSEC_PER_MSEC);
@@ -57,6 +58,7 @@ j2_halt_thread(void *param, wait_result_t wr)
 	(void)sync_internal();
 	vfs_unmountall();
 	printf("j2halt: unmount selesai (volume bersih)\n");
+	j2_halt_done = 1;
 	thread_terminate_self();
 }
 #endif
