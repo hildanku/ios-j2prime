@@ -16,12 +16,13 @@ extern void j2_td_task(task_t, int, const char *);
 static int
 j2_td_cb(proc_t p, void *arg)
 {
-	static const char *names[] = { "SpringBoard", "backboardd", "containermanage", "com.apple.datam", "mediaserverd", "com.apple.migrat", NULL };
-	static const char *brief[] = { "containermanage", "com.apple.datam", "com.apple.migrat", NULL };
+	static const char *names[] = { "SpringBoard", "backboardd", "containermanage", "com.apple.datam", "mediaserverd", "com.apple.migrat", "lsd", "accountsd", "installcoordinat", NULL };
+	static const char *brief[] = { "SpringBoard", "lsd", "com.apple.datam", "com.apple.migrat", NULL };
 	int i, hit = 0;
 	const char **tab = (arg != NULL) ? brief : names;     /* arg != NULL: dump ulang ringkas (hanya proses migrasi) */
 	for (i = 0; tab[i] != NULL; i++) {
-		if (strncmp(p->p_comm, tab[i], strlen(tab[i])) == 0) {
+		/* "lsd" harus tepat (bukan lsdiconservice) */
+		if (strncmp(p->p_comm, tab[i], strlen(tab[i])) == 0 && (strcmp(tab[i], "lsd") != 0 || p->p_comm[3] == 0)) {
 			hit = 1;
 		}
 	}
