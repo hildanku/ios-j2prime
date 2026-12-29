@@ -946,3 +946,11 @@ Sumber: `~/hp-logs/userdata_after23.img` (salinan selesai 17:34), diekstrak ke `
 - 01:07:55 (izin user) Tambalan QuartzCore ditulis ke userdata p29: blok 4 KiB 90547 (kode) dan 378128 (hash), baca-balik COCOK. Blok asli di `~/hp-logs/dsc-asli/`. iOS di HP kini = v12 + tambalan ini.
 - CI 52577520547 (kernel v31) SUKSES. Paket `~/hp-ready/v31smp` (dl52577, cpus=4, 30 Hz, j2_halt=300, j2_wdt=360) ditulis ke cache+boot, baca-balik MD5 cocok. Sebelum reboot: CPU 44,9 C, baterai 35,0 C.
 - **Uji HP #31 dimulai: reboot 01:10:28** (izin user). Tujuan: apakah Settings/Photos/Messages terbuka tanpa backboardd crash; Home otomatis baru; log melingkar. Log -> `~/hp-logs/last_kmsg_pass31.bin`.
+
+### HASIL UJI HP #31 (iOS v12 + tambalan QuartzCore, kernel v31, 4 inti, 01:10:28-01:16:37)
+- [observasi user] **Settings dan Messages terbuka.** Settings membeku saat hendak digulir. Photos terpental ke home screen (bukan lock screen).
+- [observasi] `backboardd` hanya membuka layar saat boot, tak terlihat restart; lingkaran loading + lock screen seperti di #29 tak dilaporkan lagi. 4 dari 4 inti jalan, tanpa panic. Uji berakhir lewat `j2halt` pada t=300 dtk (sync selesai, semua tugas dibekukan).
+- [observasi] Log melingkar (patch 5200) bekerja: akhir uji terekam. Home otomatis tak terpakai karena tombol Home ditekan user lebih dulu, jadi perbaikannya belum teruji.
+- [observasi TWRP 01:16:37] CPU 57,7 C, baterai 36,4 C.
+- [belum diketahui] sebab Settings membeku dan Photos terpental. MobileSlideShow sempat membuka IOSurface dan keystore sebelum keluar.
+- 01:18 `scripts/hp/hp_sync_userdata.py` (baru): perbarui salinan p29 dgn mengambil hanya potongan 4 MiB yang berubah (hanya baca) -> `~/hp-logs/userdata_after31.img`; sedang berjalan.

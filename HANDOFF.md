@@ -1,13 +1,12 @@
 # HANDOFF - iOS di Samsung SM-G532G (J2 Prime / Grand Prime Plus)
 
-Diperbarui 2026-12-29. Bahasa kerja dengan user: **Indonesia**. Label: **[observasi]** = terukur/terbukti, **[dugaan]** = belum terbukti.
+Diperbarui 2026-12-30. Bahasa kerja dengan user: **Indonesia**. Label: **[observasi]** = terukur/terbukti, **[dugaan]** = belum terbukti.
 Remote kerja: `j2` = hildanku/ios-j2prime (PUBLIK), branch `main`. `origin` = repo lama, tak dipakai.
 
-## STATUS SEKARANG (2026-12-29) - BACA INI PALING DULU
-**[observasi] Layar "Hello" (Setup) iOS 12.5.8 tampil di HP asli (uji #21).** Tidak ada HOLD. Detail, langkah berikut, alur kerja, dan aturan izin: **`CONTEXT-EXPORT.md`**.
-- HP: userdata = golden v11, cache/boot = v26 (SMP 4 inti, 60 Hz; uji #25 berjalan).
-- Yang membuka jalan: timebase ADT u64, MAC sintetis di `/chosen`, `/Library/Audio` dikembalikan, migrasi data dilewati, dan batas waktu uji diperpanjang.
-- Berikut: lewati Setup (golden v9), lalu tombol dan sentuh.
+## STATUS SEKARANG (2026-12-30) - BACA INI PALING DULU
+**[observasi] Home screen iOS 12.5.8 tampil dan bisa dipakai di HP asli dgn 4 inti CPU; Settings dan Messages terbuka (uji #31).** Tidak ada HOLD. Detail, langkah berikut, alur kerja, dan aturan izin: **`CONTEXT-EXPORT.md`**.
+- HP: di TWRP; userdata = golden v12 + tambalan QuartzCore tanpa GPU, cache/boot = v31smp (4 inti, 30 Hz, batas 5 menit).
+- Belum beres: Photos terpental, Settings membeku saat digulir, pengatur suhu, baterai di UI, suara, sentuh 5 jari.
 
 **Aturan dokumen:** jangan menaruh keterangan pribadi user di berkas .md maupun pesan commit; catat hanya fakta teknis dan keputusan.
 

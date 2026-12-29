@@ -1,4 +1,4 @@
-# CONTEXT-EXPORT - serah-terima (2026-12-29, sesudah uji HP #21)
+# CONTEXT-EXPORT - serah-terima (2026-12-30, sesudah uji HP #31)
 
 Bahasa kerja dengan user: Indonesia. Label: [observasi] = terukur, [dugaan] = belum terbukti.
 Repo ini PUBLIK: jangan menulis keterangan pribadi user, serial/IMEI/MAC asli, atau artefak Apple di berkas maupun commit.
@@ -6,19 +6,21 @@ Repo ini PUBLIK: jangan menulis keterangan pribadi user, serial/IMEI/MAC asli, a
 ## Tujuan
 iOS 12.5.8 (userland iPhone6,1, build 16H88) di Samsung SM-G532G (J2 Prime, MT6737T) dengan kernel xnu-4903 buatan sendiri, sampai bisa dipakai (home screen, sentuh, tombol).
 
-## Keadaan sekarang
-- [observasi] **Sentuh (1 jari), tombol Home/Volume, RAM 1,3 GB, 30 Hz, dan anti-tidur terbukti di HP** (uji #23/#24). Sampai uji #24 layar masih Setup "Hello".
-- HP: `userdata` = golden **v11** (ForceNoBuddy + identityservicesd nonaktif); `cache` + `boot` = **v26** (kernel dl52503 = CI 52503751277, SMP `cpus=4`, 60 Hz).
-- Uji #25 dimulai 18:53:46 (2026-12-29). Log -> `~/hp-logs/last_kmsg_pass25.bin`.
-- Kernel v27 (CI 52509756128): tahan Home + Volume Down ~4 dtk = akhiri uji; belum dikemas.
+## Keadaan sekarang (2026-12-30 01:20)
+- [observasi] **Home screen iOS tampil dan bisa dipakai; Settings dan Messages terbuka; 4 inti CPU jalan** (uji #30/#31). Sentuh 1 jari, Home/Volume (terbaca), RAM 1,3 GB, layar 30 Hz.
+- HP: di TWRP. `userdata` = golden **v12** + tambalan QuartzCore (dua blok 4 KiB, `scripts/hp/hp_patch_dsc.sh`; blok asli di `~/hp-logs/dsc-asli/`). `cache` + `boot` = **v31smp** (kernel dl52577 = CI 52577520547; cpus=4, 30 Hz, `j2_halt=300 j2_wdt=360`: kembali ke TWRP sesudah 5 menit).
+- `phase4/m3/bootargs.h` di git = cpus=1, `j2_halt=14400 j2_wdt=14460`; ubah sementara saat mengemas.
+- Akhiri uji lebih awal: tahan Home + Volume Down ±4 dtk.
+- **Suhu: belum ada pengatur suhu/pengisian.** Terukur sesudah uji: CPU 57 C, baterai 35-36 C; puncak saat iOS berjalan tak terekam. Uji 4 inti dibatasi ±5 menit sampai pengatur suhu ada.
 
 ## Langkah berikut (urut)
-1. Baca log uji #25: `j2cpu:` (inti hidup?), panic, `killing_`, tombol/sentuh.
-2. Bila gagal boot karena SMP: `cpus=1` di `phase4/m3/bootargs.h` (kernel sama), kemas ulang.
-3. Bila masih "Hello": cek status aktivasi (`mobileactivationd.log`: `should_hactivate`, `Activation State`); boot-arg `enable-hactivation-ma=1` sudah dipasang.
-4. mediaserverd: 662 MB + SIGABRT (NSException di NSOperationQueue); cari isi exception.
-5. Baca DMA sentuh (5 jari) masih gagal; baterai palsu terdaftar tetapi UI masih merah (powerd?).
-6. Cmdline 254/255 byte: argumen baru harus menggantikan yang lama.
+1. Photos terpental dan Settings membeku saat digulir: baca laporan crash di `~/hp-logs/userdata_after31.img` (7zz, `private/var/mobile/Library/Logs/CrashReporter`).
+2. Pengatur suhu di kernel (baca sensor CPU/baterai, turunkan beban atau akhiri uji), sebelum uji panjang.
+3. Layar 60 Hz (`j2_vsync_hz=60`) dgn 4 inti; kemulusan geser.
+4. Baterai di UI tak sesuai; sentuh 5 jari (DMA gagal); suara (belum ada driver audio, tombol volume tak berefek).
+5. callservicesd/sharingd berulang kali dimatikan (batas memori per proses); banyak layanan `timed out connecting to identityservicesd`.
+6. Buat golden v13 = v12 + `scripts/patch_dsc_nogpu.py IMG --tulis`, supaya tambalan ikut bila image ditulis ulang.
+7. Cmdline maks 255 byte (kini ±240).
 
 ## Akar masalah yang sudah selesai (jangan diulang)
 | Gejala | Sebab | Perbaikan |
@@ -28,12 +30,18 @@ iOS 12.5.8 (userland iPhone6,1, build 16H88) di Samsung SM-G532G (J2 Prime, MT67
 | lockdownd/wifid/mediaserverd menunggu selamanya | libMobileGestalt menunggu `IONetworkController` untuk MAC Wi-Fi | MAC sintetis di `/chosen` ADT |
 | lockdownd menunggu fairplayd | fairplayd.H2 keluar tanpa perangkat keras, port tetap terdaftar | dinonaktifkan di `disabled.plist` |
 | SpringBoard menunggu migrasi data | datamigrator lama/tak selesai | `LastSystemVersion` + `LastMigrationSystemVersion` di golden v5 |
+| Aplikasi -> lingkaran loading -> lock screen | tak ada GPU: `MTLCreateSystemDefaultDevice` = NULL, QuartzCore memakainya tanpa cek, backboardd SIGSEGV | `scripts/patch_dsc_nogpu.py` (satu instruksi + hash halaman) |
+| Inti 1-3 tak menyala (PSCI ON_PENDING) | daya inti harus dinyalakan kernel lewat SPM | `J2CPU.cpp` `j2_core_power_on()` |
+| Boot pertama image baru direset WDT | penulisan jurnal HFS menahan penendang WDT | boot-arg `j2_emmc_wdt=1` |
+| Panic `sleepKernel` | sistem masuk tidur | patch 4900 |
+| Layar diam di logo padahal iOS siap | layar tidur; Home otomatis habis sebelum SpringBoard siap | dihitung sejak SpringBoard membuka layar (`J2Input.cpp`; belum teruji) |
 | Memori habis oleh surface layar | IOMFB sel 0x31 dijawab 0 | `J2Display.cpp` menjawab 1 |
 
 ## Golden root (image `userdata`), di `~/ipsw-j2-iphone6-1/`
+- **v12 `root-v12j.img`** (dipakai), 3885527040 B, sha256 `394ac60d909eb43f3a57e9404e0f855f994beae6705b3204965edd451ac586e5`, `scripts/mkgolden_v12.sh`: v11 (Setup dilewati, identityservicesd nonaktif) + PreferenceBundles.
 - v8 `root-v8j.img`, 7588920 sektor, sha256 `5658fddcb45ee32d22003ac4b2773a15d1ae2ac795482d62a4dc5b228bda6d78`. Dibuat `scripts/mkgolden_v8.sh` (stage10). Nonaktif: fairplayd.H2, CommCenter, bluetoothd.
 - Cadangan: v7 (tanpa /Library/Audio), v5. Ukuran image HARUS = `j2_emmc_len` 7588920.
-- Sengaja tak ada dibanding IPSW: Setup.app, SharingViewService, AppStore, Health, FindMyiPhone, Diagnostics, PreferenceBundles, AccessibilityBundles, sebagian besar LinguisticData, beberapa framework besar, Ringtones, PingFang. Curigai daftar ini dulu bila ada fitur yang mati.
+- Sengaja tak ada dibanding IPSW: Setup.app, SharingViewService, AppStore, Health, FindMyiPhone, Diagnostics, PreferenceBundles (kembali sejak v12), AccessibilityBundles, sebagian besar LinguisticData, beberapa framework besar, Ringtones, PingFang. Curigai daftar ini dulu bila ada fitur yang mati.
 
 ## Alur kerja
 - Repo git sendiri, bersarang di repo induk (proyek HP lain, milik pihak lain: jangan di-push). Remote kerja: `j2` = hildanku/ios-j2prime, branch `main`. `origin` = repo lama, tak dipakai.
@@ -41,7 +49,8 @@ iOS 12.5.8 (userland iPhone6,1, build 16H88) di Samsung SM-G532G (J2 Prime, MT67
 - Unduh: `scripts/hp/dl_artifact.sh RUN kernel-MT6737T kernel-src/built/dlNNNNN/out.zip` (jalankan di latar belakang, bisa beberapa menit).
 - Pack: ubah `CMDLINE` di `phase4/m3/bootargs.h` (maks 255 byte) -> `scripts/build_m3h.sh KERNEL` -> salin `phase4/m3/out/{pack_h.bin,boot_m3h_main.img}` ke `~/hp-ready/vNN`.
 - HP (di TWRP): `scripts/hp/hp_flash_bootcache.sh PACK LOADER`; `J2_CONFIRM_USERDATA=ya scripts/hp/hp_write_userdata.sh IMG SHA256` (±27 menit); `adb reboot`; `scripts/hp/hp_wait_twrp.sh OUT MENIT`.
-- Log HP hanya 64 KB pertama lalu berhenti: kurangi diagnostik untuk uji panjang.
+- Log HP 64 KB: sejak kernel v31, 40 KB pertama tetap dan sisanya melingkar; urutkan dgn `scripts/hp/unroll_kmsg.py`.
+- Salinan userdata: `scripts/hp/hp_sync_userdata.py SALINAN.img` mengambil hanya potongan yang berubah (hanya baca).
 - TWRP hilang: Download Mode (Vol Down+Home+Power) -> `heimdall flash --boot bahan/twrp/extracted/recovery.img --no-reboot`.
 - QEMU: `scripts/qemu-j2.py KERNEL --fast --vblk IMG --extra=-s ...`; layar: `scripts/qemu_view.py`. Jam guest ±4,8x jam nyata. Boot pertama sebuah image lambat karena installd memindai aplikasi; [dugaan] boot kedua di HP jauh lebih cepat karena hasilnya tersimpan. QEMU memakai snapshot, jadi selalu seperti boot pertama.
 - Simbol: `scripts/j2td_sym.py LOG PID...`; slide dyld cache berbeda tiap boot, jadi jangan memakai slide dari log lain.
