@@ -863,3 +863,4 @@ Sumber: `~/hp-logs/userdata_after23.img` (salinan selesai 17:34), diekstrak ke `
 - 18:30 Mulai menulis golden v11 ke userdata p29 (izin user; sha256 image dicek ulang cocok). Log: `~/hp-logs/write_v11.log`.
 - 18:53 Golden v11 selesai ditulis ke userdata (sha256 baca-balik cocok). Kernel v26 ditulis ke cache+boot (MD5 cocok).
 - **Uji HP #25 dimulai: reboot 18:53:46** (izin user 18:19), iOS v11 (boot pertama) + kernel v26 (`cpus=4 j2_vsync_hz=60`). Log -> `~/hp-logs/last_kmsg_pass25.bin`; perkiraan kembali ke TWRP 19:25. Dicari: `j2cpu: inti N HIDUP`, Setup terlewati (ForceNoBuddy / aktivasi), home screen.
+- [observasi, laporan user] Uji #25: 18:54 logo Samsung; 18:55:56 logo Apple tanpa bar (2 mnt 10 dtk sesudah reboot) = kernel SMP boot sampai backboardd. Jumlah inti hidup: menunggu log.
