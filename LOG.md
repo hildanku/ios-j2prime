@@ -914,3 +914,4 @@ Sumber: `~/hp-logs/userdata_after23.img` (salinan selesai 17:34), diekstrak ke `
 - [observasi] Pada boot pertama terdahulu `j2hb[1]` baru muncul di t=27487 ms (#22) dan 26043 ms (#25): selama penulisan jurnal thread penendang WDT tertahan. Batas WDT ~31 dtk, jadi boot pertama selama ini lolos tipis.
 - [observasi] Driver eMMC punya penendang WDT tiap 64 sektor, tetapi hanya aktif dgn `j2_emmc_wdt=1`, yang tak pernah dipasang. [dugaan kuat] itu sebab #28, dan mungkin juga reset dini uji #6 (pola log sama).
 - Perbaikan tanpa build: `j2_emmc_wdt=1` menggantikan `j2_exittrace=1` (batas cmdline 255 B). Paket v30 = kernel dl52528 + boot-arg ini, ditulis ke cache+boot. userdata tetap golden v12.
+- **Uji HP #29 dimulai: reboot 23:07:07** (izin user), iOS v12 + kernel v30 (`j2_emmc_wdt=1`). Log -> `~/hp-logs/last_kmsg_pass29.bin`.
