@@ -275,29 +275,34 @@ zt_power_and_init(void)
 	return ok;
 }
 
+#define ZT_FINGERS 5
+
+static struct { bool down; int x, y; } gFinger[ZT_FINGERS];
+
 static void
-zt_poll(bool *down, int *lx, int *ly, int *logs)
+zt_poll(int *logs)
 {
 	/* u16 status; u8 finger_mask; u8 time; point[5] { u16 x, y; u8 width, sub, minor, angle } */
-	uint8_t ev[44];
+	uint8_t ev[4 + 8 * ZT_FINGERS];
 	if (!zt_read(0x0080, ev, sizeof(ev))) {
 		return;
 	}
-	const uint8_t *pt = ev + 4;                 /* jari pertama saja dulu */
-	bool now = (ev[2] & 1) && (pt[5] & 1) && !(pt[5] & 8);
-	if (ev[2] && *logs < 30) {
-		(*logs)++;
-		printf("j2input: titik status %02x%02x mask %02x x %d y %d sub %02x\n", ev[1], ev[0], ev[2],
-		    pt[0] | (pt[1] << 8), pt[2] | (pt[3] << 8), pt[5]);
-	}
-	if (now) {
-		*lx = pt[0] | (pt[1] << 8);
-		*ly = pt[2] | (pt[3] << 8);
-		j2_hid_touch(0, 1, *lx, *ly);
-		*down = true;
-	} else if (*down) {
-		j2_hid_touch(0, 0, *lx, *ly);
-		*down = false;
+	for (int i = 0; i < ZT_FINGERS; i++) {
+		const uint8_t *pt = ev + 4 + 8 * i;
+		bool now = (ev[2] & (1 << i)) && (pt[5] & 1) && !(pt[5] & 8);  /* EXIST dan bukan UP */
+		if (now) {
+			gFinger[i].x = pt[0] | (pt[1] << 8);
+			gFinger[i].y = pt[2] | (pt[3] << 8);
+		}
+		if (now != gFinger[i].down && *logs < 40) {
+			(*logs)++;
+			printf("j2input: jari %d %s x %d y %d (status %02x%02x mask %02x sub %02x)\n", i, now ? "turun" : "naik",
+			    gFinger[i].x, gFinger[i].y, ev[1], ev[0], ev[2], pt[5]);
+		}
+		if (now || gFinger[i].down) {
+			j2_hid_touch(i, now, gFinger[i].x, gFinger[i].y);
+		}
+		gFinger[i].down = now;
 	}
 	zt_cmd(0x0003);                             /* ack */
 }
@@ -308,8 +313,8 @@ static void
 j2input_thread(void *arg __unused, wait_result_t wr __unused)
 {
 	bool prev[4] = { false, false, false, false };
-	bool touch_ok = false, down = false;
-	int touch_tries = 0, logs = 0, lx = 0, ly = 0;
+	bool touch_ok = false;
+	int touch_tries = 0, logs = 0;
 
 	printf("j2input: mulai; GPIO85=%d GPIO86=%d mode %d/%d\n", gpio_din(85), gpio_din(86), gpio_mode(85), gpio_mode(86));
 	for (uint32_t tick = 0;; tick++) {
@@ -331,7 +336,7 @@ j2input_thread(void *arg __unused, wait_result_t wr __unused)
 		}
 
 		if (touch_ok) {
-			zt_poll(&down, &lx, &ly, &logs);
+			zt_poll(&logs);
 		} else if (touch_tries < 3 && tick == 300u + (uint32_t)touch_tries * 600u) {
 			touch_tries++;
 			touch_ok = zt_power_and_init();

@@ -797,3 +797,7 @@ KOREKSI kesimpulan uji #18: lsd TIDAK mati. [observasi, dump `last_kmsg_pass18`]
 - Golden v9 = v8 + `com.apple.purplebuddy.plist` (SetupDone dll), sha256 1e5bfcc22ce054c728ac752492651983a4dfb8b9f9086ddf331d7b01fec390be, ditulis ke userdata (baca-balik cocok).
 - Pack/loader v23 (`~/hp-ready/v23`, pack md5 a3ad5aa35fb7cd3246c92ce8712b9324, loader 4ab2ce18fbc8c2d0e4b015f75179b08c), j2_halt=1800 j2_wdt=1860, ditulis ke cache+boot (cocok). Uji #22 dimulai (reboot atas izin user); log -> `~/hp-logs/last_kmsg_pass22.bin`.
 - BELUM terbukti: tombol, sentuh, dan apakah purplebuddy cukup melewati Setup.
+
+### Disiapkan selama uji #22 (belum diuji di HP)
+- [observasi] Log #21: `vnode: table is full, 1024 desired, 1024 numvnodes` mendahului tiap jetsam idle (alasan vnode-limit, bukan RAM). Perbaikan: `/defaults/kern.maxvnodes` = 6144 di `mkadt_j2.py` (dibaca `unix_startup.c` lewat PE_get_default; tak perlu build kernel). [dugaan] ikut mempercepat boot pertama.
+- Sentuh: 5 jari (`J2Input.cpp`). Patch 4800: baterai PALSU 100% (`j2_battery=1`); tidak membaca s2mu005, jadi iOS tak tahu bila baterai asli habis.

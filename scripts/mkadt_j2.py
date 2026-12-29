@@ -119,7 +119,8 @@ def build(product=None, seed=None, ramdisk=None):
     ])
     fbcon = node('j2-fbcon', [P(), ('reg', u64(FB, FB_STRIDE * FB_H)), ('width', u32(FB_W)), ('height', u32(FB_H)),
                               ('stride', u32(FB_STRIDE))])
-    defaults = node('defaults', [P(), ('no-effaceable-storage', u32(1))])
+    # kern.maxvnodes: bawaan config xsmall = 1024; uji HP #21: tabel vnode penuh -> 17 proses idle di-jetsam (vnode-limit)
+    defaults = node('defaults', [P(), ('no-effaceable-storage', u32(1)), ('kern.maxvnodes', u32(6144))])
     # N51AP asli: device_type 'buttons', nama tombol; iPhone 5s punya Home (home-button-type tidak ada = 0).
     buttons = node('buttons', [P(), ('compatible', cstr('buttons')), ('device_type', cstr('buttons')),
                                ('button-names', cstr('hold') + cstr('menu') + cstr('voldown') + cstr('volup') + cstr('ringerab'))])
