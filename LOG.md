@@ -768,3 +768,5 @@ KOREKSI kesimpulan uji #18: lsd TIDAK mati. [observasi, dump `last_kmsg_pass18`]
 - Alat baru: `scripts/gdb/j2_exc.py` (rekam crash userland bersimbol), `scripts/qemu_view.py` (jendela layar QEMU).
 - Pack v21 (`~/hp-ready/v21`, pack md5 7290493747528fd8fcf3fedb19608572, loader a72f1f3c179f93536c256cee707f05ed) = dl52456 + MAC + timebase; belum ditulis ke HP.
 - `root-v8j.img`: 7588920 sektor, bebas 115300 blok, sha256 5658fddcb45ee32d22003ac4b2773a15d1ae2ac795482d62a4dc5b228bda6d78. Uji QEMU (dl52456) dimulai 13:14.
+- [observasi] Uji QEMU v8 + dl52456 dihentikan ±1712 dtk nyata (host 98°C, beban tinggi): tanpa crash, tetapi SpringBoard/mediaserverd masih menunggu lsd (`_LSContextInit`) di dump t=8051; titik crash lama BELUM tercapai -> perbaikan audio belum terbukti.
+- [observasi] **HP ditulis (atas permintaan user): userdata = root-v8j.img (sha256 baca-balik COCOK), cache/boot = pack v21 (MD5 baca-balik COCOK).** Belum di-reboot. Log tulis `~/hp-logs/write_v8.log`.
