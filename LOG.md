@@ -757,3 +757,13 @@ KOREKSI kesimpulan uji #18: lsd TIDAK mati. [observasi, dump `last_kmsg_pass18`]
 - [dugaan] HP terkena bug yang sama (ADT 26 MHz juga u32); jadi pack v1..v19 semuanya memuat timer userland yang salah.
 - Alat: `scripts/gdb/j2_launchdq.py` (keputusan spawn), `scripts/gdb/j2_ldtimer.py` (timer kevent launchd; hasil TIMER-THROTTLE bernama aneh = proses lain di VA sama, abaikan).
 - Pack v20 (`~/hp-ready/v20`, pack md5 a7a85a4eec7179e8ca7f7f9e2b082787, loader a72f1f3c179f93536c256cee707f05ed) = dl52436 + MAC + timebase benar; belum ditulis ke HP.
+
+### mediaserverd: sebab SIGTRAP ditemukan (2026-12-29, QEMU v7 + dl52436 + timebase benar)
+- [observasi] mediaserverd (pid 17) lolos dari lsd/installd (t<3900), lalu SIGTRAP: `AudioSessionInfo::AddPropertyListener` -> `GetVirtualAudioPlugin()` gagal -> "ASSERTION FAILURE" -> `brk`. EXC jenis 13 sesudahnya = corpse notify dari crash yang sama.
+- [observasi] **launchd menghidupkan mediaserverd lagi (pid 324)**; sebelum perbaikan timebase tak pernah.
+- **Penyebab:** `/Library/Audio` (26 MB, berisi `Plug-Ins/HAL/VirtualAudio.plugin`) kita buang sendiri di stage6 (golden v3) demi ruang. Semua image v3..v7 kena.
+- **Perbaikan:** `scripts/mkgolden_v8.sh` (stage10 = stage9 + `/Library/Audio` + `/Library/Wallpaper`; nonaktif: fairplayd.H2, CommCenter, bluetoothd). bluetoothd tanpa chip BT keluar-hidup terus, >35x dalam 380 dtk.
+- [observasi] v7 berhenti diuji pada ~1150 dtk nyata, layar masih logo Apple. Uji v8 + kernel dl52456 (patch 4600) menyusul.
+- Masih tak ada di image dibanding IPSW: PreferenceBundles, AccessibilityBundles, Setup.app, SharingViewService.app, sebagian besar LinguisticData, dll.
+- Alat baru: `scripts/gdb/j2_exc.py` (rekam crash userland bersimbol), `scripts/qemu_view.py` (jendela layar QEMU).
+- Pack v21 (`~/hp-ready/v21`, pack md5 7290493747528fd8fcf3fedb19608572, loader a72f1f3c179f93536c256cee707f05ed) = dl52456 + MAC + timebase; belum ditulis ke HP.
