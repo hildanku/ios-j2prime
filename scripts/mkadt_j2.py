@@ -121,7 +121,9 @@ def build(product=None, seed=None, ramdisk=None):
                               ('stride', u32(FB_STRIDE))])
     # kern.maxvnodes: bawaan config xsmall = 1024; uji HP #21: tabel vnode penuh -> 17 proses idle di-jetsam (vnode-limit)
     defaults = node('defaults', [P(), ('no-effaceable-storage', u32(1)), ('kern.maxvnodes', u32(6144)),
-        ('kern.secluded_mem_mb', u32(0))              # bawaan 90 MB bila RAM > 1 GB (untuk kamera)
+        ('kern.secluded_mem_mb', u32(0)),             # bawaan 90 MB bila RAM > 1 GB (untuk kamera)
+        # bit 27: logd mematikan log (OS_TRACE_MODE_OFF 0x400) kecuali ada Enable-Logging; uji #31: log memenuhi volume iOS
+        ('kern.atm_diagnostic_config', u32(0x8000000)),
     ])
     # N51AP asli: device_type 'buttons', nama tombol; iPhone 5s punya Home (home-button-type tidak ada = 0).
     buttons = node('buttons', [P(), ('compatible', cstr('buttons')), ('device_type', cstr('buttons')),
