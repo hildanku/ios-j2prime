@@ -727,3 +727,15 @@ KOREKSI kesimpulan uji #18: lsd TIDAK mati. [observasi, dump `last_kmsg_pass18`]
 - [dugaan, sedang diuji] tujuan MIG itu = layanan fairplayd (port masih terdaftar di launchd, tak ada yg menjawab). Golden v6 (`scripts/mkgolden_v6.sh`) = v5 + `disabled.plist` launchd untuk `com.apple.fairplayd.H2` supaya look_up gagal dan lockdownd lanjut.
 - Alat baru: `scripts/gdb/j2_tdswitch.py` (alihkan dump ulang ke proses mana pun di QEMU berjalan + kosongkan log ramoops).
 - Pack v18 `~/hp-ready/v18`: pack_h.bin md5 79a9192a5c197d6b1a9799bb80025cc9, loader md5 a72f1f3c179f93536c256cee707f05ed (kernel dl52436; `j2_halt=780 j2_wdt=840 j2_threaddump=300 j2_tdevery=230 j2_sepid=42`). Belum ditulis.
+
+## 2026-12-29 HASIL UJI HP #19 (pack v18 + golden v5 di userdata p29, sha256 baca-balik COCOK)
+[observasi, `last_kmsg_pass19.bin` 52002 B; TWRP kembali ~930 dtk; laporan user: tak ada bar, logo Apple tetap]
+- **Migrasi dilewati di HP asli**: tak ada `migrationpluginwrapper` di dump, bar tak tampil. Perbaikan accountsd terbukti di HP. `j2halt: unmount selesai (volume bersih)`, tanpa panic.
+- SpringBoard (pid 42) thread utama tertahan di `-[BKSSystemApplicationClient checkInAndWaitForDataMigration:]` pada t=300, 530, 760 (di QEMU titik ini terlewati). datamigrator menganggur; tak ada thread backboardd di dalam `_DMPerformMigrationIfNeeded` pada t=300. Satu thread backboardd menunggu mediaserverd (`vfbremote_getRemoteClient` -> `FigXPC_PingServerConnection`).
+- t=326-328 memori menipis: ~28 proses di-jetsam termasuk lockdownd, installd, mediaserverd (pid 17). Di QEMU (RAM guest sama) tak ada jetsam.
+- [dugaan] backboardd tak mengizinkan check-in karena rantai itu menunggu mediaserverd; belum terbukti (dump hanya 10 frame, backboardd tak ikut dump ulang).
+### QEMU golden v6 (tanpa fairplayd.H2)
+- lockdownd lolos dari MIG 1203; kini tertahan di semaphore (jalur libMobileGestalt, belum dipastikan). Layar tetap logo Apple s/d t=11400 (guest).
+- SpringBoard thread utama macet di `routingSessionManagerRemote_ensureClientEstablished` -> ping mediaserverd, tak berubah t=9300..11400.
+- mediaserverd macet di `-[CoreTelephonyClient getSubscriptionInfoWithError:]` (CommCenter sudah SIGSEGV) dan `WiFiManagerClientGetServerPort` (wifid).
+- Berikut: v7 = v6 + `com.apple.CommCenter` dinonaktifkan (`J2_DISABLE="com.apple.fairplayd.H2 com.apple.CommCenter" scripts/mkgolden_v6.sh`), diuji di QEMU dulu. HP di TWRP, tidak diubah.
