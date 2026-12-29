@@ -875,3 +875,4 @@ Sumber: `~/hp-logs/userdata_after23.img` (salinan selesai 17:34), diekstrak ke `
 - Paket v28 = kernel dl52509 (tombol akhiri uji: tahan Home + Volume Down) + `cpus=1`, 30 Hz; ditulis ke cache+boot untuk uji #26. userdata tetap v11.
 - Berikut utk SMP: penanda tahap (breadcrumb) di jalur inti sekunder + AFFINITY_INFO, diuji dgn run pendek.
 - **Uji HP #26 dimulai: reboot 19:42:58** (izin user), iOS v11 (boot kedua) + kernel v28 (cpus=1, 30 Hz). Log -> `~/hp-logs/last_kmsg_pass26.bin`.
+- 19:44 Patch 5100 (pelacak SMP): inti sekunder menulis tahap 1-9 / 0xee / 0xbad ke `j2_smp_mark`, vektor awal mencatat ESR/ELR/FAR, dan `j2cpu:` mencetaknya + AFFINITY_INFO bila inti gagal. Dugaan `arm_replace_identity_map` (peta V=P dipersempit) DIGUGURKAN: hanya aktif di KERNEL_INTEGRITY_KTRR. Rencana: run pendek `cpus=4`, akhiri dgn tombol.

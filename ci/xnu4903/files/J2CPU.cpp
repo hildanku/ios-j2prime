@@ -21,6 +21,8 @@ extern void mt6737t_gic_init(boolean_t boot_cpu);       /* pexpert/arm/pe_identi
 extern void mt6737t_gic_sgi(unsigned int target);
 extern kern_return_t processor_start(processor_t processor);
 extern vm_offset_t ml_static_vtop(vm_offset_t);
+extern volatile uint64_t j2_smp_mark[4][8];             /* patch 5100: penanda tahap */
+extern void FlushPoC_DcacheRegion(vm_offset_t va, unsigned length);
 }
 
 #define J2_CPUS 4
@@ -149,6 +151,12 @@ j2cpu_thread(void *arg __unused, wait_result_t wr __unused)
 		printf("j2cpu: inti %u %s (kr %d psci %d init %u, %d ms)\n", i, ok ? "HIDUP" : "TIDAK menyala", kr, c->fPsci,
 		    c->fInitialized, ms);
 		if (!ok) {
+			/* baris cache bersih milik kita dibuang dulu: inti sekunder menulis dgn cache mati */
+			FlushPoC_DcacheRegion((vm_offset_t)&j2_smp_mark[i][0], 64);
+			printf("j2cpu: inti %u tahap 0x%llx EL 0x%llx ESR 0x%llx ELR 0x%llx FAR 0x%llx; AFFINITY_INFO %d / %d; entry 0x%llx\n", i,
+			    j2_smp_mark[i][0], j2_smp_mark[i][1], j2_smp_mark[i][2], j2_smp_mark[i][3], j2_smp_mark[i][4],
+			    j2_psci_cpu_on(0xC4000004ULL, i, 0), j2_psci_cpu_on(0x84000004ULL, i, 0),
+			    (uint64_t)ml_static_vtop((vm_offset_t)&j2_secondary_entry));
 			break;                           /* jangan lanjut di atas keadaan yang tak jelas */
 		}
 	}
