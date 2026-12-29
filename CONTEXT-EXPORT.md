@@ -7,16 +7,16 @@ Repo ini PUBLIK: jangan menulis keterangan pribadi user, serial/IMEI/MAC asli, a
 iOS 12.5.8 (userland iPhone6,1, build 16H88) di Samsung SM-G532G (J2 Prime, MT6737T) dengan kernel xnu-4903 buatan sendiri, sampai bisa dipakai (home screen, sentuh, tombol).
 
 ## Keadaan sekarang
-- **[observasi] Uji HP #21: layar "Hello" Setup iOS tampil < 5 menit setelah reboot** (status bar "No Service", ikon baterai merah kosong, "Press home to open", tombol info). Ini BUKAN home screen berisi ikon.
-- HP: `userdata` p29 = golden **v8**; `cache` p27 + `boot` p14 = **v22** (kernel dl52456 = CI 52456302174).
-- Uji #21 memakai `j2_halt=2700 j2_wdt=2760`: HP kembali sendiri ke TWRP ±46 menit setelah reboot. Log -> `~/hp-logs/last_kmsg_pass21.bin`.
+- [observasi] Uji #21: layar "Hello" Setup iOS tampil < 5 menit setelah reboot.
+- HP: `userdata` p29 = golden **v9** (Setup ditandai selesai); `cache` p27 + `boot` p14 = **v23** (kernel dl52482 = CI 52482776473, driver tombol + sentuh, `j2_input=1`).
+- Uji #22 sedang/baru berjalan (`j2_halt=1800 j2_wdt=1860`, kembali ke TWRP +-31 menit). Log -> `~/hp-logs/last_kmsg_pass22.bin`.
 
 ## Langkah berikut (urut)
-1. (SELESAI) Log uji #21: tanpa panic/crash s/d t=1564 dtk (batas log), 17 proses idle di-jetsam, volume bersih. HP kini di TWRP.
-2. **Lewati Setup** agar sampai home screen berisi ikon. [observasi] `Applications/Setup.app` (23 MB) tidak ada di image kita, jadi "Press home to open" tak punya aplikasi untuk dibuka. Pilihan: tandai Setup selesai lewat preferensi `com.apple.purplebuddy` [dugaan: cukup], atau kembalikan Setup.app. Uji di QEMU dulu, lalu golden v9 (tulis `userdata` butuh izin eksplisit).
-3. **Tombol Home/Power/Volume** (`mtk-kpd` + `gpio_keys`), lalu **sentuh** (Zinitix BT541 di I2C3): lihat `TOUCH-DESIGN.md`. Keduanya butuh lapis HID iOS 12 di kernel.
-4. Memori: sisa ±45-50 MB saat uji #20; ±30 proses idle di-jetsam. Cari penghematan (nonaktifkan layanan tak berguna).
-5. Baterai palsu (IOPMPowerSource) agar iOS tak menganggap baterai kosong.
+1. Baca log uji #22: cari baris `j2input:` (VGP1, rev BT541, titik, tombol) dan `j2hid:` (backboardd membuka layanan).
+2. Bila Setup masih tampil: preferensi purplebuddy tak cukup; periksa apa yang dibaca SpringBoard (status aktivasi) atau kembalikan Setup.app.
+3. Bila sentuh jalan: multi-jari (event sudah memuat 5 titik), lalu orientasi/tepi layar.
+4. Memori: sisa +-45-50 MB saat uji #20; proses idle dimatikan. Cari penghematan.
+5. Baterai palsu (IOPMPowerSource).
 6. Ditunda atas permintaan user: multi-core. Prioritas rendah: CommCenter/modem, fairplayd.
 
 ## Akar masalah yang sudah selesai (jangan diulang)

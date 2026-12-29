@@ -789,3 +789,11 @@ KOREKSI kesimpulan uji #18: lsd TIDAK mati. [observasi, dump `last_kmsg_pass18`]
 - [observasi] `Applications/Setup.app` tak ada di image; tombol dan sentuh belum punya driver. Berikut: lewati Setup, lalu input.
 - Log uji belum diambil saat entri ini ditulis (HP masih berjalan).
 - [observasi] Log uji #21 diambil (HP kembali ke TWRP 14:59:59, ±2790 dtk; volume bersih). Terekam s/d t≈1564 dtk (log 64 KB penuh). Dalam rentang itu: tanpa panic; SpringBoard, backboardd, mediaserverd tidak tercatat keluar atau crash; 17 proses idle di-jetsam (123165 halaman 4 KB sisa terendah saat jetsam). t=1564..2700 tak terekam.
+
+### Uji HP #21 (log) dan persiapan uji #22: tombol + sentuh + lewati Setup (2026-12-29)
+- [observasi] Log #21 (`last_kmsg_pass21.bin`, 65570 B, terpotong 64 KB): tanpa panic; 17 proses idle dimatikan memorystatus (vnode-limit) sekitar t=1070-1100 dtk. HP kembali ke TWRP 14:59:59.
+- [observasi, TWRP] Sentuh: I2C3 SDA/SCL = GPIO53/54 mode 1, AP_DMA kanal +0x300, VGP1 3,0 V (PMIC 0xa2c bit 1 = nyala, 0xa72 bit 6:4 = 6), chip code 0xe240. PMIC 0x200 = 0x2830 (MT6328), TOPSTATUS 0x220 = 0x46 saat tombol dilepas. Tombol: GPIO85 = Volume Up, GPIO86 = Home (pull-up, aktif rendah).
+- Patch 4700 (`j2_input=1`): user client/queue/event IOHIDFamily-1090.270.6 (tipe 'HIDD', cek entitlement dilepas) + `J2HID.cpp` (dari `sweet`) + `J2Input.cpp` (polling 16 ms; satu jari). CI 52482776473 sukses; dua build sebelumnya gagal karena include (TargetConditionals.h, IOGraphicsTypes.h).
+- Golden v9 = v8 + `com.apple.purplebuddy.plist` (SetupDone dll), sha256 1e5bfcc22ce054c728ac752492651983a4dfb8b9f9086ddf331d7b01fec390be, ditulis ke userdata (baca-balik cocok).
+- Pack/loader v23 (`~/hp-ready/v23`, pack md5 a3ad5aa35fb7cd3246c92ce8712b9324, loader 4ab2ce18fbc8c2d0e4b015f75179b08c), j2_halt=1800 j2_wdt=1860, ditulis ke cache+boot (cocok). Uji #22 dimulai (reboot atas izin user); log -> `~/hp-logs/last_kmsg_pass22.bin`.
+- BELUM terbukti: tombol, sentuh, dan apakah purplebuddy cukup melewati Setup.
