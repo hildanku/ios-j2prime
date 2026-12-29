@@ -932,3 +932,14 @@ Sumber: `~/hp-logs/userdata_after23.img` (salinan selesai 17:34), diekstrak ke `
 - 00:39 Mulai menyalin userdata p29 ke `~/hp-logs/userdata_after29.img` (hanya baca, per 128 MiB) utk laporan crash.
 - 00:43 Kernel berikut (v31): (a) Home otomatis dihitung sejak SpringBoard membuka layar (`j2_sb_ready`); (b) patch 5200: 40 KB pertama log tetap, sisa ±24 KB melingkar supaya akhir uji terekam; urutkan dgn `scripts/hp/unroll_kmsg.py`. Patch log diuji di laptop (simulasi berbagai panjang log, urutan benar); belum diuji di HP.
 - 00:43 CI 52577520547 (kernel v31) dimulai. Kernel SMP dl52546 dikemas ke `~/hp-ready/v30smp` (cpus=4, j2_halt=240, j2_wdt=300; pack 5081f8fe..., loader 4444f2c7...), BELUM ditulis ke HP. `bootargs.h` dikembalikan (cpus=1, 4 jam).
+- 00:57 Salinan userdata sesudah #29 lengkap (3886022656 B). 00:58:57 kernel SMP `v30smp` ditulis ke cache+boot (izin user), baca-balik MD5 cocok.
+- **Uji HP #30: reboot 00:59:08** (izin user), iOS v12 + `v30smp` (cpus=4, batas 4 menit). Kembali ke TWRP 01:04:25.
+
+### SEBAB APLIKASI TERPENTAL (data #29)
+- [observasi] 3 laporan crash `backboardd` (17:18:55, 17:19:48, 17:23:30 waktu iOS), tumpukan identik: SIGSEGV alamat 0 di QuartzCore+0x30648.
+- [observasi, disassembly] fungsi 0x1852f8680 memanggil `MTLCreateSystemDefaultDevice`; bila NULL hasilnya NULL, dan 0x1852f8648 memakainya tanpa cek. [kesimpulan] tak ada driver GPU -> perender Metal NULL -> backboardd mati -> SpringBoard ikut restart (lingkaran loading) -> lock screen. RALAT: bukan identityservicesd, bukan RAM.
+- Tambalan: `ldr x0,[x0]` -> `b 0x1852f865c` + hash halaman cache (`scripts/patch_dsc_nogpu.py`; di HP: `scripts/hp/hp_patch_dsc.sh`, dua blok 4 KiB di p29). Baru diperiksa baca-saja di HP, BELUM ditulis. Isi layar yang butuh Metal mungkin tetap tak tergambar.
+
+### HASIL UJI HP #30: SMP BERHASIL, 4 inti
+- [observasi] `j2cpu: 4 dari 4 inti jalan` (tiap inti 5 ms, daya SPM 0x32 -> 0x4d). SpringBoard membuka layar t~133-163 dtk (#26 1 inti: ~181 dtk). Home otomatis ke-1 (t=150) membangunkan layar; user melihat home screen.
+- [observasi user] HP terasa sangat panas. [observasi TWRP 01:04:25] CPU 57,1 C, PMIC 54,1 C, baterai 35,2 C; suhu puncak saat iOS berjalan tak terekam. Belum ada pengatur suhu: uji 4 inti harus singkat.
