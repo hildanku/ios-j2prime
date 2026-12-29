@@ -923,3 +923,10 @@ Sumber: `~/hp-logs/userdata_after23.img` (salinan selesai 17:34), diekstrak ke `
 - [observasi, data #26] 21 laporan Jetsam, semuanya `per-process-limit` pada daemon (callservicesd 15x, sharingd 5x, wifid 1x) dgn RAM bebas 315-658 MB: bukan kehabisan RAM, dan tak ada aplikasi yang tercatat dimatikan.
 - [dugaan] volume: tombol sudah sampai ke iOS (#24), tetapi belum ada driver audio.
 - 00:35 HP belum di TWRP. Rencana: user membuka Settings sekali lagi lalu Home + Volume Down 4 dtk; log -> `last_kmsg_pass29.bin`, lalu salin userdata (hanya baca).
+
+### HASIL UJI HP #29 (iOS v12 + kernel v30, 23:07:07-00:39:15)
+- [observasi] Diakhiri user dgn Home + Volume Down ±4 dtk; HP kembali ke TWRP 00:39:15. Log 65570 B penuh di t≈4,7 rb dtk (saat user menekan Home), jadi pesan aplikasi terpental, `akhiri uji` dan unmount TIDAK terekam.
+- [observasi] SpringBoard baru membuka layar sesudah t=809 dtk (~14 mnt; #26: ~181 dtk). `j2hb[1]` t=29254 ms: jeda tulis jurnal boot pertama. [dugaan] lambat karena boot pertama image v12.
+- [observasi] Home otomatis habis 8x pada t=150-337 dtk, sebelum SpringBoard siap. `layar bangun` tercatat sesudahnya, tetapi itu hanya berarti gambar berubah. [dugaan] layar lalu tidur lagi sampai user menekan Home. RALAT catatan 00:35. Perbaikan berikut: hitung Home otomatis sejak SpringBoard membuka layar, bukan sejak t=150.
+- [observasi] callservicesd dan sharingd terus dimatikan karena batas memori per proses; RAM tersedia turun ke ~460 MB pada t=4658 dtk.
+- 00:41 Menyalin userdata p29 ke `~/hp-logs/userdata_after29.img` (hanya baca, per 128 MiB) utk laporan crash.
