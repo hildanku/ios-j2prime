@@ -888,3 +888,9 @@ Sumber: `~/hp-logs/userdata_after23.img` (salinan selesai 17:34), diekstrak ke `
 - Kernel berikut (v29): Home otomatis bila gambar diam 25 dtk sesudah t=150 dtk (maks 8x, berhenti bila layar berubah atau tombol dipakai); `j2_halt=14400 j2_wdt=14460` (4 jam; akhiri dgn Home + Volume Down 4 dtk).
 - CI 52523293047 (pelacak SMP) SUKSES. 20:15 mulai menyalin userdata ke `~/hp-logs/userdata_after26.img` (hanya baca) utk laporan crash Settings/SpringBoard.
 - 20:18 Salinan userdata_after26 putus di 1,05 GB (USB sesaat; HP tetap di TWRP), dilanjutkan per 128 MiB dgn pengulangan.
+
+### Analisis userdata sesudah uji #26 (20:35-20:40; salinan lengkap 3886022656 B, hanya baca)
+- [observasi] **Aktivasi beres**: mobileactivationd `should_hactivate: true`, `Hactivation is enabled ...`, `Activation State: Activated` (boot-arg `enable-hactivation-ma=1`).
+- [observasi] SpringBoard (pid 41) dan backboardd (pid 45) TIDAK pernah restart s/d 16:28:22 waktu iOS; tak ada laporan crash Settings. RALAT: dugaan "SpringBoard restart saat Settings dibuka" tak didukung. [dugaan] layar terkunci otomatis karena Settings lama terbuka.
+- [observasi] Menonaktifkan identityservicesd TIDAK menghilangkan `timed out connecting to identityservicesd` (~96 stackshot); dugaan "klien gagal cepat" SALAH. imagent dan rapportd membengkak ~90-100 MB; mediaserverd kini ~10 MB (dari 662 MB), sebabnya belum jelas.
+- [observasi] `PreferenceBundles` (77 MB) tidak ada di image; ruang bebas image ~450 MB. Kandidat golden v12: kembalikan PreferenceBundles.
