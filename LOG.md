@@ -768,7 +768,7 @@ KOREKSI kesimpulan uji #18: lsd TIDAK mati. [observasi, dump `last_kmsg_pass18`]
 - Alat baru: `scripts/gdb/j2_exc.py` (rekam crash userland bersimbol), `scripts/qemu_view.py` (jendela layar QEMU).
 - Pack v21 (`~/hp-ready/v21`, pack md5 7290493747528fd8fcf3fedb19608572, loader a72f1f3c179f93536c256cee707f05ed) = dl52456 + MAC + timebase; belum ditulis ke HP.
 - `root-v8j.img`: 7588920 sektor, bebas 115300 blok, sha256 5658fddcb45ee32d22003ac4b2773a15d1ae2ac795482d62a4dc5b228bda6d78. Uji QEMU (dl52456) dimulai 13:14.
-- [observasi] Uji QEMU v8 + dl52456 dihentikan ±1712 dtk nyata (host 98°C, beban tinggi): tanpa crash, tetapi SpringBoard/mediaserverd masih menunggu lsd (`_LSContextInit`) di dump t=8051; titik crash lama BELUM tercapai -> perbaikan audio belum terbukti.
+- [observasi] Uji QEMU v8 + dl52456 dihentikan ±1712 dtk nyata: tanpa crash, tetapi SpringBoard/mediaserverd masih menunggu lsd (`_LSContextInit`) di dump t=8051; titik crash lama BELUM tercapai -> perbaikan audio belum terbukti.
 - [observasi] **HP ditulis (atas permintaan user): userdata = root-v8j.img (sha256 baca-balik COCOK), cache/boot = pack v21 (MD5 baca-balik COCOK).** Belum di-reboot. Log tulis `~/hp-logs/write_v8.log`.
 - [observasi] Uji HP #20 dimulai: reboot 13:54:19 (v8 + v21, izin user). Log -> `~/hp-logs/last_kmsg_pass20.bin`.
 
@@ -781,6 +781,10 @@ KOREKSI kesimpulan uji #18: lsd TIDAK mati. [observasi, dump `last_kmsg_pass18`]
 - Pack/loader v22 (`~/hp-ready/v22`, pack md5 44f020b5b680f24287b9acd9b3b32652, loader 3797a5d39b8ccafc66f40911210acd4f) = v21 dgn j2_halt=2700 j2_wdt=2760 j2_threaddump=1500 j2_tdevery=900. Ditulis ke HP (cache+boot, MD5 baca-balik cocok); userdata tetap v8 (sudah terpakai satu boot). Belum di-reboot.
 - [observasi] Uji HP #21 dimulai: reboot 14:12:51 (v8 + v22, izin user). Log -> `~/hp-logs/last_kmsg_pass21.bin`.
 
-### TONGGAK: HOME SCREEN TAMPIL DI HP ASLI (uji #21, 2026-12-29)
-- [observasi user, dilaporkan 14:17; reboot 14:12:51] HP SM-G532G masuk ke home screen iOS 12.5.8. Konfigurasi: userdata = golden v8, cache/boot = pack/loader v22 (kernel dl52456 = CI 52456302174, ADT timebase u64 + MAC sintetis, j2_halt=2700).
-- Log uji belum diambil (HP masih berjalan; kembali ke TWRP sendiri +-15:00).
+### TONGGAK: LAYAR "HELLO" iOS TAMPIL DI HP ASLI (uji #21, 2026-12-29)
+- [observasi, foto user] reboot 14:12:51; dilaporkan tampil 14:17. SM-G532G menampilkan layar sambutan Setup iOS 12.5.8: "Hello", "Press home to open", tombol info, status bar "No Service", ikon baterai merah kosong. Warna dan teks normal.
+- Ralat: entri/commit 58cade7 menyebut "home screen". Yang tampil adalah layar Setup, BUKAN home screen berisi ikon.
+- Konfigurasi: userdata = golden v8, cache/boot = v22 (kernel dl52456 = CI 52456302174, timebase u64, MAC sintetis, j2_halt=2700).
+- [dugaan] jauh lebih cepat dari uji #20 karena ini boot kedua di image yang sama (hasil pindai installd tersimpan).
+- [observasi] `Applications/Setup.app` tak ada di image; tombol dan sentuh belum punya driver. Berikut: lewati Setup, lalu input.
+- Log uji belum diambil saat entri ini ditulis (HP masih berjalan).

@@ -1,6 +1,6 @@
 # Rancangan sentuh (Zinitix BT541) di J2 Prime (SM-G532G)  — RISET, belum ada kode
 
-Status 2026-12-28: baru riset. Label: [observasi] = terbaca dari perangkat/sumber, [dugaan] = belum terbukti.
+Status 2026-12-29: masih riset, tetapi kini PRIORITAS: layar "Hello" sudah tampil di HP dan butuh tombol Home/sentuh. Label: [observasi] = terbaca dari perangkat/sumber, [dugaan] = belum terbukti.
 
 ## 1. Perangkat keras [observasi, sysfs kernel Android di TWRP, hanya baca]
 - IC sentuh: Zinitix `bt541_ts` (`sec_touchscreen`), I2C3 (kontroler MT6737T `0x1100f000`), alamat `0x20`, interupsi `mt-eint 62`.

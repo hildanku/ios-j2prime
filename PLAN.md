@@ -1,6 +1,7 @@
 # iOS R&D untuk Samsung Galaxy J2 Prime (SM-G532*)
 
-Status: **rencana awal, belum ada yang dikerjakan.** Semua spesifikasi di bawah
+Status 2026-12-29: **fase 0-4 sebagian besar tercapai; layar "Hello" iOS 12.5.8 tampil di HP asli.** Sisa: lewati Setup, tombol,
+sentuh, SMP. Keadaan terkini: `CONTEXT-EXPORT.md`. Isi di bawah = rencana AWAL (sejarah). Semua spesifikasi di bawah
 berasal dari pengetahuan umum dan HARUS diverifikasi di perangkat (Fase 0).
 Bedakan selalu: *observasi* (hasil perintah di perangkat) vs *dugaan*.
 

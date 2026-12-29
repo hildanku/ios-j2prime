@@ -1,6 +1,6 @@
-# Rancangan jalur layar iOS 12.5.8 di J2 Prime (kernel kita belum punya driver layar)
+# Rancangan jalur layar iOS 12.5.8 di J2 Prime
 
-Status: RISET OFFLINE (belum ada kode kernel). Semua tabel di bawah dibaca dari dyld shared cache iOS 12.5.8 (iPhone6,1) dengan
+Status 2026-12-29: **SUDAH JALAN DI HP** (patch 4000, `J2Display.cpp`; layar "Hello" iOS tampil, uji #21). Isi di bawah = riset awal sebelum ada kode. Semua tabel di bawah dibaca dari dyld shared cache iOS 12.5.8 (iPhone6,1) dengan
 `scripts/dsc_ioconnect_j2.py` (urai export trie IOKit, bongkar `__TEXT` image target, cari `bl` ke `IOConnectCall*`/`IOServiceOpen`,
 ambil konstanta terakhir yg ditulis ke register argumen). Nilai = OBSERVASI dari kode; arti nama selektor = dari nama fungsi `_kern_*`.
 Yang BELUM diketahui ditandai [?].

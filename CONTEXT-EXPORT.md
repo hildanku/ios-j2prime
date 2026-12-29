@@ -1,50 +1,54 @@
-# CONTEXT-EXPORT - serah-terima sesi 10 (2026-12-28)
+# CONTEXT-EXPORT - serah-terima (2026-12-29, sesudah uji HP #21)
 
 Bahasa kerja dengan user: Indonesia. Label: [observasi] = terukur, [dugaan] = belum terbukti.
-Jangan menulis keterangan pribadi user di .md / commit. Commit diakhiri `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`.
+Repo ini PUBLIK: jangan menulis keterangan pribadi user, serial/IMEI/MAC asli, atau artefak Apple di berkas maupun commit.
 
 ## Tujuan
-iOS 12.5.8 (userland iPhone6,1) di Samsung SM-G532G (J2 Prime, MT6737T) dengan kernel xnu-4903 buatan sendiri. User ingin SEGERA sampai ke halaman utama (SpringBoard menggambar), lalu perangkat usable (sentuh dsb.). User mau dikabari hasil tiap build/uji, dan meminta riset web/forum/GitHub boleh asal TEPAT.
+iOS 12.5.8 (userland iPhone6,1, build 16H88) di Samsung SM-G532G (J2 Prime, MT6737T) dengan kernel xnu-4903 buatan sendiri, sampai bisa dipakai (home screen, sentuh, tombol).
 
-## Repo, CI, alat
-- Repo kerja (git sendiri): `/home/svega/Documents/projects/code/ios-project-j2/ios-rnd-for-j2-prime`; remote `j2` = hildanku/ios-j2prime (push ke `j2`). Repo induk `ios-project-j2` memuat proyek lain (sweet) - hanya rujukan.
-- CI: `gh workflow run xnu4903.yml --repo hildanku/ios-j2prime -f machine_config=MT6737T -f kernel_config=RELEASE`; patch di `ci/xnu4903/patches/*.sh` (dijalankan di xnu/), sumber di `ci/xnu4903/files/`; tiap patch dijaga `ARM64_BOARD_CONFIG_MT6737T` + boot-arg. Tak ada kompilator lokal untuk kernel (CI = kompilator). Validasi lokal: terapkan skrip pada salinan berkas asli di /tmp.
-- Unduh: `scripts/hp/dl_artifact.sh RUN_ID kernel-MT6737T ~/qtmp/k.zip` lalu ekstrak (`python3 -I`) ke `kernel-src/built/dlNNNNN/`.
-- Pack: edit `CMDLINE` di `phase4/m3/bootargs.h` (<=255 byte; kini 245), lalu `scripts/build_m3h.sh KERNEL` -> `phase4/m3/out/{pack_h.bin,boot_m3h_main.img}`; salin ke `~/hp-ready/vNN`.
-- HP: `scripts/hp/hp_flash_bootcache.sh PACK LOADER` (HP di TWRP; MD5 baca-balik), `adb reboot`, lalu `scripts/hp/hp_wait_twrp.sh ~/hp-logs/last_kmsg_passNN.bin 30` (simpan last_kmsg setelah HP balik ke TWRP). last_kmsg HP hanya merekam ~64 KB PERTAMA konsol -> jaga log tetap sedikit.
-- TWRP hilang? Download Mode (Vol Down+Home+Power) -> `heimdall flash --boot bahan/twrp/extracted/recovery.img --no-reboot` (sha256 df6db460...1b0); masuk TWRP: Vol Up+Home+Power.
-- QEMU: `scripts/qemu-j2.py --fast`, scratch di `~/qtmp`.
-- Simbolisasi/RE: `scripts/dsc_callers_j2.py IMAGE 0xADDR` (pemanggil bl); slide dyld cache = (pc setelah svc di `_mach_msg_trap`, berakhiran ...0f4) - 0x180a580f4; simbol dari `/tmp/gd/dsc_syms.pkl` (bangun ulang: `scripts/dsc_syms_j2.py`), alat `scripts/dsc_lib_j2.py` (exports/dis), `scripts/dsc_ioconnect_j2.py`.
+## Keadaan sekarang
+- **[observasi] Uji HP #21: layar "Hello" Setup iOS tampil < 5 menit setelah reboot** (status bar "No Service", ikon baterai merah kosong, "Press home to open", tombol info). Ini BUKAN home screen berisi ikon.
+- HP: `userdata` p29 = golden **v8**; `cache` p27 + `boot` p14 = **v22** (kernel dl52456 = CI 52456302174).
+- Uji #21 memakai `j2_halt=2700 j2_wdt=2760`: HP kembali sendiri ke TWRP ±46 menit setelah reboot. Log -> `~/hp-logs/last_kmsg_pass21.bin`.
+
+## Langkah berikut (urut)
+1. Baca log uji #21: crash, jetsam, sisa memori, respawn.
+2. **Lewati Setup** agar sampai home screen berisi ikon. [observasi] `Applications/Setup.app` (23 MB) tidak ada di image kita, jadi "Press home to open" tak punya aplikasi untuk dibuka. Pilihan: tandai Setup selesai lewat preferensi `com.apple.purplebuddy` [dugaan: cukup], atau kembalikan Setup.app. Uji di QEMU dulu, lalu golden v9 (tulis `userdata` butuh izin eksplisit).
+3. **Tombol Home/Power/Volume** (`mtk-kpd` + `gpio_keys`), lalu **sentuh** (Zinitix BT541 di I2C3): lihat `TOUCH-DESIGN.md`. Keduanya butuh lapis HID iOS 12 di kernel.
+4. Memori: sisa ±45-50 MB saat uji #20; ±30 proses idle di-jetsam. Cari penghematan (nonaktifkan layanan tak berguna).
+5. Baterai palsu (IOPMPowerSource) agar iOS tak menganggap baterai kosong.
+6. Ditunda atas permintaan user: multi-core. Prioritas rendah: CommCenter/modem, fairplayd.
+
+## Akar masalah yang sudah selesai (jangan diulang)
+| Gejala | Sebab | Perbaikan |
+|---|---|---|
+| launchd tak menghidupkan ulang layanan; timer userland molor | `*-frequency` di ADT u32, kernel membaca 8 byte -> `mach_timebase_info` ngawur | u64 di `scripts/mkadt_j2.py` |
+| mediaserverd SIGTRAP di `AudioSessionInfo::AddPropertyListener` | `/Library/Audio` (VirtualAudio.plugin) terbuang sejak golden v3 | `scripts/mkgolden_v8.sh` |
+| lockdownd/wifid/mediaserverd menunggu selamanya | libMobileGestalt menunggu `IONetworkController` untuk MAC Wi-Fi | MAC sintetis di `/chosen` ADT |
+| lockdownd menunggu fairplayd | fairplayd.H2 keluar tanpa perangkat keras, port tetap terdaftar | dinonaktifkan di `disabled.plist` |
+| SpringBoard menunggu migrasi data | datamigrator lama/tak selesai | `LastSystemVersion` + `LastMigrationSystemVersion` di golden v5 |
+| Memori habis oleh surface layar | IOMFB sel 0x31 dijawab 0 | `J2Display.cpp` menjawab 1 |
+
+## Golden root (image `userdata`), di `~/ipsw-j2-iphone6-1/`
+- v8 `root-v8j.img`, 7588920 sektor, sha256 `5658fddcb45ee32d22003ac4b2773a15d1ae2ac795482d62a4dc5b228bda6d78`. Dibuat `scripts/mkgolden_v8.sh` (stage10). Nonaktif: fairplayd.H2, CommCenter, bluetoothd.
+- Cadangan: v7 (tanpa /Library/Audio), v5. Ukuran image HARUS = `j2_emmc_len` 7588920.
+- Sengaja tak ada dibanding IPSW: Setup.app, SharingViewService, AppStore, Health, FindMyiPhone, Diagnostics, PreferenceBundles, AccessibilityBundles, sebagian besar LinguisticData, beberapa framework besar, Ringtones, PingFang. Curigai daftar ini dulu bila ada fitur yang mati.
+
+## Alur kerja
+- Repo git sendiri, bersarang di repo induk (proyek HP lain, milik pihak lain: jangan di-push). Remote kerja: `j2` = hildanku/ios-j2prime, branch `main`. `origin` = repo lama, tak dipakai.
+- CI kernel: `gh workflow run xnu4903.yml -R hildanku/ios-j2prime --ref main -f machine_config=MT6737T -f kernel_config=RELEASE`. Patch: `ci/xnu4903/patches/`, sumber: `ci/xnu4903/files/`. Cek `Traceback` di log walau CI hijau.
+- Unduh: `scripts/hp/dl_artifact.sh RUN kernel-MT6737T kernel-src/built/dlNNNNN/out.zip` (jalankan di latar belakang, bisa beberapa menit).
+- Pack: ubah `CMDLINE` di `phase4/m3/bootargs.h` (maks 255 byte) -> `scripts/build_m3h.sh KERNEL` -> salin `phase4/m3/out/{pack_h.bin,boot_m3h_main.img}` ke `~/hp-ready/vNN`.
+- HP (di TWRP): `scripts/hp/hp_flash_bootcache.sh PACK LOADER`; `J2_CONFIRM_USERDATA=ya scripts/hp/hp_write_userdata.sh IMG SHA256` (±27 menit); `adb reboot`; `scripts/hp/hp_wait_twrp.sh OUT MENIT`.
+- Log HP hanya 64 KB pertama lalu berhenti: kurangi diagnostik untuk uji panjang.
+- TWRP hilang: Download Mode (Vol Down+Home+Power) -> `heimdall flash --boot bahan/twrp/extracted/recovery.img --no-reboot`.
+- QEMU: `scripts/qemu-j2.py KERNEL --fast --vblk IMG --extra=-s ...`; layar: `scripts/qemu_view.py`. Jam guest ±4,8x jam nyata. Boot pertama sebuah image lambat karena installd memindai aplikasi; [dugaan] boot kedua di HP jauh lebih cepat karena hasilnya tersimpan. QEMU memakai snapshot, jadi selalu seperti boot pertama.
+- Simbol: `scripts/j2td_sym.py LOG PID...`; slide dyld cache berbeda tiap boot, jadi jangan memakai slide dari log lain.
+- gdb: lihat `scripts/gdb/README.md`.
 
 ## Aturan izin
-- Boleh tanpa tanya: tulis `boot` p14 + `cache` p27 via TWRP (verifikasi by-name + MD5), push `j2`, jalankan CI.
-- Tanya user SEBELUM tiap `adb reboot` (user menjawab "Ya, reboot").
-- `userdata` p29: butuh konfirmasi eksplisit tiap penulisan (`J2_CONFIRM_USERDATA=ya scripts/hp/hp_write_userdata.sh IMG SHA256`).
-- Jangan sentuh bootloader, recovery, modem, persist, backup. Dump perangkat, serial, artefak Apple: di luar git.
-- Jangan menumpuk banyak loop `until grep` di latar belakang (user keberatan); pakai satu tunggu terbatas.
-
-## Keadaan sekarang (akhir sesi 10)
-- HP di TWRP (userdata = golden v3 yg sudah dimodifikasi uji sebelumnya; cache/boot = pack v16). Kabel USB sementara dipakai user utk hal lain: JANGAN menunggu HP.
-- **KEBOCORAN SURFACE SELESAI** (uji #16): akar = IOMFB sel 0x31 SurfaceIsReplaceable dijawab 0; kini 1. backboardd hanya 2 surface layar, tanpa jetsam.
-- **Bar diam = migrasi data lambat/terhalang**: datamigrator exec t=88 dtk, migrationpluginwrapper t=102 dtk (tak keluar); thr datamigrator menunggu balasan wrapper. Proyek sweet (../NOTES.md) menemukan: migrasi di cpus=1 butuh 30-60+ mnt (CPU habis oleh CA 60 Hz) dan tak tercatat selesai karena tak ada IOPlatformUUID.
-- **Kernel #18 (CI 52334054393, SUKSES; pack `~/hp-ready/v17` md5 c7430b99..., loader 723ae205..., SIAP, belum ditulis)** memuat (build #17 52329049114 gagal menerapkan patch 4500, jangan dipakai): vsync palsu 10 Hz (`j2_vsync_hz`), patch 4500 IOPlatformUUID (UUID kita DADAABE2-5CC8-58EF-931E-AC4FBE6E862A; kernel mencetak `j2: IOPlatformUUID`), dump ringkas berulang `j2_tdevery` + wrapper (`com.apple.migrat`), cmdline #17 di `phase4/m3/bootargs.h` (`j2_halt=420 j2_wdt=480 j2_threaddump=170 j2_tdevery=80 j2_stderr=1 j2_sepid=83`, pid wrapper bisa bergeser).
-- **Golden v4 (offline, BELUM ditulis ke HP)**: `scripts/mkgolden_v4.sh` -> `~/ipsw-j2-iphone6-1/root-v4j.img` (7588920 sektor, sha256 24befa10...8b; stage7 = stage6 + `LastSystemVersion`=16H88 di com.apple.migration.plist, ByHost/<UUID>.plist, com.apple.DataMigration.plist) agar migrasi dilewati. Menulisnya ke p29 butuh konfirmasi eksplisit user (`J2_CONFIRM_USERDATA=ya scripts/hp/hp_write_userdata.sh IMG SHA256`); harus ukuran <= 7588920 sektor.
-- Urutan berikut saat HP tersedia: (1) unduh kernel CI #17 (`scripts/hp/dl_artifact.sh`, resume `curl -C -` bila putus), `scripts/build_m3h.sh KERNEL`, tulis cache+boot (v17), minta izin reboot, baca log (cari `j2: IOPlatformUUID`, `j2fb: vsync 10 Hz`, dump ulang); (2) bila perlu uji dgn golden v4: minta konfirmasi tulis userdata, lalu boot dan lihat apakah SpringBoard keluar dari `checkInAndWaitForDataMigration` (tak ada datamigrator/wrapper di log exec).
-
-## Terbukti di HP asli
-Boot kernel s/d launchd asli + ~84 layanan; eMMC `vd0` rw; HFS+ berjurnal rw + `j2_halt` bersih; tanpa swap (`j2_noswap`); layar framebuffer; IOMobileFramebuffer (AppleCLCD) + IOSurface buatan sendiri -> **logo Apple + bar tampil di layar**; AppleKeyStore buatan sendiri (patch 4400) membuka containermanagerd/datamigrator; SpringBoard tidak abort lagi.
-
-## Masalah terbuka (prioritas)
-1. **Bar loading Apple diam / SpringBoard tak menggambar** (rantai penahan di bawah masih benar; akarnya kini diduga jetsam, lihat no. 2). [observasi uji #13] SpringBoard thr utama: `-[BKSSystemApplicationClient checkInAndWaitForDataMigration:]` (XPC sinkron ke backboardd). backboardd: thr `___DMCopyOrderedPluginIndentifiers_block_invoke` menunggu semaphore (balasan com.apple.datamigrator), thr lain `vfbremote_connect` (menunggu layanan virtualframebuffer coremedia di mediaserverd). mediaserverd SIGABRT. Bar = `PUIProgressWindow` milik datamigrator (BKSAlternateSystemApp); progres tak maju [dugaan: datamigrator menunggu sesuatu].
-   - Pesan kernel 'denied attempt to escape CPU monitor' hanya peringatan printf (task_policy.c:2820), BUKAN penyebab abort.
-   - Langkah: baca last_kmsg_pass14 -> (a) dump thread datamigrator (filter `com.apple.datam`): apa yang ditunggu; (b) stderr mediaserverd (pid bisa bukan 17, cek log exec); (c) cari tahu pemosting darwin notification `com.apple.migration.executePlugins` (datamigrator punya jalur 'Deferring plugin execution until ... arrives', pref `waitForExecutePluginsSignalMarkerPref`) - kalau datamigrator menunggu itu, kita bisa mem-posting-nya (mis. dari kernel/daemon kecil) atau mengisi pref di root; (d) bila datamigrator menunggu dependensi lain (mis. MobileGestalt/ADT, direktori container, LastSystemVersion), perbaiki di root golden v4 (perlu konfirmasi user utk menulis userdata).
-2. **PRIORITAS 1 (akar terbaru): kebocoran IOSurface -> jetsam (mitigasi cincin `j2_sfring` sudah ditulis, belum diuji; akar: kenapa refcount surface halaman layar CA tak pernah 0).** CoreAnimation membuat surface baru terus (live=152, rel_ok=0, sel1=0, sel5=151, wired 326 MB), RAM habis, jetsam membunuh mediaserverd dkk. Use count halaman state (sel 0xe/0xf) sudah diterapkan tapi CA tetap tak memakai ulang. Perlu RE: `buffer_is_unused`/pelacak `buf+16` di QuartzCore & perilaku IOMFB asli (naikkan/turunkan use count saat swap/scanout?); mitigasi: surface non-wired/lazy dan batasi jumlah. Juga tambah properti ADT `/arm-io soc-generation` (MobileGestalt).
-3. Kandidat perbaikan konfigurasi: MobileGestalt/ADT (display-scale, hw.product), direktori container, flag lewati setup, LastSystemVersion (lihat catatan proyek sweet).
-4. CommCenter SIGSEGV (mutex NULL di ApplePDPHelperInterface; modem) - prioritas rendah.
-5. Jangka panjang: driver sentuh (I2C3 0x1100f000 addr 0x20, EINT62, Zinitix BT541; lihat `TOUCH-DESIGN.md`), tombol, boot mandiri tanpa PC.
-
-## Diagnostik tersedia (boot-arg)
-`j2_sigtrace` (backtrace saat crash), `j2_threaddump=<dtk>` (nama proses di patch 4300: SpringBoard, backboardd, containermanage, com.apple.datam, mediaserverd; tangkap SEBELUM log 64 KB penuh, ~300 dtk), `j2_xpctrace=<pid>`, `j2_stderr=1/2` + `j2_sepid=<pid>`, `j2_exectrace`, `j2_exittrace`, `j2_iotrace`, `j2_sbgate` (hipotesis urutan-start sudah gugur).
-
-## Dokumen lain
-`HANDOFF.md` (bagian STATUS SEKARANG, sebagian usang: abaikan HOLD), `LOG.md` (kronologi; entri terakhir uji #14), `DISPLAY-DESIGN.md` (§7 ABI IOSurface/IOMFB iOS 12), `TOUCH-DESIGN.md`, `ci/xnu4903/PATCHES.md`.
+- Tanpa tanya: tulis `boot` p14 + `cache` p27 lewat TWRP (dengan verifikasi), push `j2`, jalankan CI.
+- Tanya sebelum TIAP `adb reboot`.
+- `userdata` p29: konfirmasi eksplisit tiap penulisan (partisi, ukuran, sha256).
+- Jangan sentuh bootloader, recovery, modem, persist, backup.
+- Jangan menumpuk loop tunggu di latar belakang. Matikan QEMU bila sudah tak dipakai.

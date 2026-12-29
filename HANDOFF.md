@@ -1,12 +1,20 @@
 # HANDOFF - iOS di Samsung SM-G532G (J2 Prime / Grand Prime Plus)
 
-Diperbarui 2026-12-27 malam (sesi 7; BACA 'STATUS SEKARANG' di bawah dulu, bagian 0 dst. = sejarah). Bahasa kerja dengan user: **Indonesia**. Label: **[observasi]** = terukur/terbukti,
-**[dugaan]** = belum terbukti. Baca juga `LOG.md` (kronologi lengkap), `PLAN.md`, `phase4/PLAN.md`, `phase4/M4-DESIGN.md`,
-`phase4/M5-PLAN.md`, `phase2/FINDINGS.md`. Repo: `/home/svega/Documents/projects/code/ios-project-j2/ios-rnd-for-j2-prime`
-(repo git sendiri, bersarang di repo induk `ios-project-j2`; remote `j2` = `git@github.com:hildanku/ios-j2prime.git` (PRIVATE, akun GitHub Pro via Education, dipakai untuk CI sejak 2026-12-25);
-`origin` = lama `svega-labs/ios-j2prime` (kuota Actions habis). Push ke repo baru: `git push -u j2 main`. Branch `main`).
+Diperbarui 2026-12-29. Bahasa kerja dengan user: **Indonesia**. Label: **[observasi]** = terukur/terbukti, **[dugaan]** = belum terbukti.
+Remote kerja: `j2` = hildanku/ios-j2prime (PUBLIK), branch `main`. `origin` = repo lama, tak dipakai.
 
-## STATUS SEKARANG (ringkas, 2026-12-28) - BACA INI PALING DULU
+## STATUS SEKARANG (2026-12-29) - BACA INI PALING DULU
+**[observasi] Layar "Hello" (Setup) iOS 12.5.8 tampil di HP asli (uji #21).** Tidak ada HOLD. Detail, langkah berikut, alur kerja, dan aturan izin: **`CONTEXT-EXPORT.md`**.
+- HP: userdata = golden v8, cache/boot = v22 (kernel CI 52456302174).
+- Yang membuka jalan: timebase ADT u64, MAC sintetis di `/chosen`, `/Library/Audio` dikembalikan, migrasi data dilewati, dan batas waktu uji diperpanjang.
+- Berikut: baca log uji #21, lewati Setup (golden v9), lalu tombol dan sentuh.
+
+**Aturan dokumen:** jangan menaruh keterangan pribadi user di berkas .md maupun pesan commit; catat hanya fakta teknis dan keputusan.
+
+---
+# SEJARAH (semua di bawah ini USANG sebagai status; disimpan untuk rujukan teknis)
+
+## Status lama (2026-12-28, sesi 7-9; HOLD di sini SUDAH DICABUT)
 **Aturan dokumen:** jangan menaruh keterangan pribadi user (kegiatan, lokasi, kondisi perangkat laptop, dll) di berkas .md maupun pesan commit; catat hanya fakta teknis dan keputusan.
 **[2026-12-28 akhir sesi 9] HOLD SUDAH DICABUT; status terkini + langkah berikut ada di `CONTEXT-EXPORT.md` (BACA INI DULU, lalu abaikan baris HOLD di bawah).**
 **!!! HOLD: dilarang menulis/flash ke HP (boot/cache/userdata, heimdall, adb reboot untuk uji) sampai user bilang lanjut.** Hanya user yang bisa mencabutnya. Boleh selama HOLD: CI, QEMU, membangun pack/loader di host (tanpa menulis), RE offline, dokumentasi.
@@ -25,7 +33,7 @@ Diperbarui 2026-12-27 malam (sesi 7; BACA 'STATUS SEKARANG' di bawah dulu, bagia
 **Artefak lokal (di luar git):** `~/ipsw-j2-iphone6-1/{stage4/, stage5/ (stage4 + berkas jurnal), rootfs2/, x/*.dmg, *.ipsw, root-full31ro.img (golden v1, 3575 MiB, sha256 918377cb...), root-v2j.img (golden v2)}`, `~/hp-ready/`, `~/hp-logs/` (last_kmsg_pass1..5, boot_m3h_selftest_950b701b.img), `kernel-src/built/mt6737t_*.unstripped` (di-gitignore; terbaru `mt6737t_final`), `~/tools-7zz/7zz`. Unduh artefak CI: `scripts/hp/dl_artifact.sh RUN nama out.zip` (gh run download sering macet).
 **BERIKUTNYA (rekayasa):** (1) layar: kernel perlu kelas `IOMobileFramebuffer` (subkelas apa pun cocok; `IOServiceMatching`), user client selektor 3,4,5,6,7,8,0x14,0x34,0x48,0x4c,0x4d minimum, `IOCoreSurfaceRoot`/IOSurface user client, swap = salin CPU ke FB loader (PA 0x7fafe000, 540x960 ARGB8888, pitch 2160) — `DISPLAY-DESIGN.md` + proyek `sweet` (`../xnu/patches/0046-*`, ABI iOS 16, jangan salin mentah); backboardd juga mencari AppleM2ScalerCSCDriver, AppleARMBacklight, IOAcceleratorES (tanpa GPU: render CPU); (2) alasan NSException SpringBoard (laporan crash `stacks-*.ips` ada di `/var/mobile/Library/Logs/CrashReporter`; ReportCrash sendiri abort); (3) analyticsd 'No space left on device' di `create_directory /var/db/analytics...` (QEMU, masih belum jelas; `j2_errtrace=<pid>` dgn path butuh run lebih lama); (4) ruang disk root: ~165 MiB hilang di 2 mnt pertama boot (swapfile0 64 MiB dll) -> golden v3 dipangkas/slack lebih besar; (5) input sentuh `AppleMultitouchSPI`, `AppleKeyStore`, baterai, dll (lihat jejak IOKit).
 
-## 0. RINGKASAN SESI 5 (2026-12-26) - BACA INI DULU
+## 0. RINGKASAN SESI 5 (2026-12-26)
 **Status satu kalimat:** `launchd` ASLI iOS 12.5.8 (libxpc-1336.260.13) + dyld + libpthread kernel nyata berjalan di QEMU di atas kernel xnu-4903 kita;
 ia lolos semua gerbang code signing (via pelonggaran sengaja) dan menjalankan boot task `fsck` (pid 2), yang macet di `sysctlbyname` karena BUG SAYA (sysctl terdaftar dua kali). Perbaikan sudah di patch 1800, build CI belum diuji.
 
