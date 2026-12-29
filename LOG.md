@@ -717,3 +717,13 @@ KOREKSI kesimpulan uji #18: lsd TIDAK mati. [observasi, dump `last_kmsg_pass18`]
 - Golden v5 (`scripts/mkgolden_v5.sh`): `com.apple.migration.plist` + `com.apple.accountsd.plist`, tanpa berkas v4 yg tak berguna.
 - Patch 4300: dump penuh + `lsd`, `accountsd`, `installcoordinat`; dump ulang = SpringBoard, lsd, datamigrator, wrapper. Diuji terap pada salinan sumber, belum dibuild CI.
 - Catatan: berkas `*.plist.XXXXXXX` 0 byte di Preferences normal (cfprefsd membuat berkas sementara lebih dulu).
+
+## 2026-12-29 (sesi 11, lanjutan) golden v5 di QEMU: migrasi dilewati; SpringBoard tertahan lockdownd <- fairplayd
+- Golden v5 final: 7588920 sektor (3885527040 B), sha256 1aeb5b69fcfe6b04bb99bd74c3f08668a2244e7bbc6c2dff14b41f24c0eee0a1 (`--slack-mb 485.9921875`). Kernel CI 52436963722 sukses tanpa Traceback -> `kernel-src/built/dl52436`.
+- [observasi QEMU] v5: `migrationpluginwrapper` tak pernah di-exec, bar tak muncul. Perbaikan accountsd terbukti di QEMU. Layar tetap logo Apple.
+- [observasi QEMU] jam guest berjalan ~4x jam nyata (t=1320 dtk pada ~6 mnt wall); log konsol 64 KB TIDAK melingkar: berhenti saat penuh.
+- [observasi QEMU, dump 4300] urutan SpringBoard: t=420-1020 menunggu lsd (`LSEnumerateAndRegisterAllBundles` <- installd memindai semua app, CPU penuh); ~t=1320 selesai; t=1620 di `didFinishLaunching` -> `io_hideventsystem_open` ke backboardd (lewat); t>=2220 thread utama tertahan di `lockdown_copy_value(kLockdownXcodeDomainKey, kLockdownDeveloperStatusKey)`, tetap sama satu dump (300 dtk guest) kemudian.
+- [observasi] lockdownd thread utama tertahan di start-nya: `bringup_stuff_ok` -> kode ter-obfuscate -> MIG id 1203 (mach_msg kirim+terima). fairplayd.H2 (pid 67) sudah `exit 0` dan tak pernah di-exec lagi.
+- [dugaan, sedang diuji] tujuan MIG itu = layanan fairplayd (port masih terdaftar di launchd, tak ada yg menjawab). Golden v6 (`scripts/mkgolden_v6.sh`) = v5 + `disabled.plist` launchd untuk `com.apple.fairplayd.H2` supaya look_up gagal dan lockdownd lanjut.
+- Alat baru: `scripts/gdb/j2_tdswitch.py` (alihkan dump ulang ke proses mana pun di QEMU berjalan + kosongkan log ramoops).
+- Pack v18 `~/hp-ready/v18`: pack_h.bin md5 79a9192a5c197d6b1a9799bb80025cc9, loader md5 a72f1f3c179f93536c256cee707f05ed (kernel dl52436; `j2_halt=780 j2_wdt=840 j2_threaddump=300 j2_tdevery=230 j2_sepid=42`). Belum ditulis.
