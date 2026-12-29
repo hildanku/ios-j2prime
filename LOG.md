@@ -954,3 +954,12 @@ Sumber: `~/hp-logs/userdata_after23.img` (salinan selesai 17:34), diekstrak ke `
 - [observasi TWRP 01:16:37] CPU 57,7 C, baterai 36,4 C.
 - [belum diketahui] sebab Settings membeku dan Photos terpental. MobileSlideShow sempat membuka IOSurface dan keystore sebelum keluar.
 - 01:18 `scripts/hp/hp_sync_userdata.py` (baru): perbarui salinan p29 dgn mengambil hanya potongan 4 MiB yang berubah (hanya baca) -> `~/hp-logs/userdata_after31.img`; sedang berjalan.
+
+### PENYIMPANAN iOS PENUH (salinan p29 sesudah uji #31)
+- [observasi] Volume iOS: sisa 6 blok (24 KB) sesudah #29, **0 blok sesudah #31**. Dibanding golden v12 isi bertambah 369 MB; 341 MB di antaranya log: `/private/var/db/diagnostics` (tracev3), `/private/var/db/uuidtext` (cache simbol 50 MB), CrashReporter (31 MB).
+- [observasi] Tak ada laporan crash baru dari #30/#31, jadi sebab Photos terpental tak terekam. [dugaan] Photos terpental dan Settings membeku karena gagal menulis ke volume penuh; belum terbukti, diuji lagi sesudah ruang dibebaskan.
+- [observasi] Volume #31 kotor (header: unmounted=0, jurnal berisi 17 kelompok); `unmount selesai` tak tercetak, beda dgn #22/#27. HP sudah kembali ke TWRP. Boot berikut akan memutar jurnal.
+- [observasi] imagent membengkak sampai 193 MB di #29.
+- Alat baru: `scripts/hfs_replay_j2.py` (putar jurnal di SALINAN). 7zz tetap melaporkan "Headers Error" sesudahnya, tetapi daftar dan isi berkas terbaca.
+- Salinan p29 diambil 01:21-01:25 (hanya baca). Sempat putus: USB lepas 8 dtk (01:19:22), lalu dd TWRP 32-bit tak bisa melompat >= 2 GiB; kini lewat loop baca-saja (`hp_sync_userdata.py`).
+- Rencana golden v13: tambalan QuartzCore + log persisten iOS dimatikan + ruang bebas lebih besar.

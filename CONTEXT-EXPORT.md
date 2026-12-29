@@ -14,13 +14,12 @@ iOS 12.5.8 (userland iPhone6,1, build 16H88) di Samsung SM-G532G (J2 Prime, MT67
 - **Suhu: belum ada pengatur suhu/pengisian.** Terukur sesudah uji: CPU 57 C, baterai 35-36 C; puncak saat iOS berjalan tak terekam. Uji 4 inti dibatasi ±5 menit sampai pengatur suhu ada.
 
 ## Langkah berikut (urut)
-1. Photos terpental dan Settings membeku saat digulir: baca laporan crash di `~/hp-logs/userdata_after31.img` (7zz, `private/var/mobile/Library/Logs/CrashReporter`).
+1. **Volume iOS PENUH (0 blok bebas sesudah uji #31)**, 341 MB di antaranya log iOS. [dugaan] sebab Photos terpental dan Settings membeku. Buat golden v13: v12 + `scripts/patch_dsc_nogpu.py IMG --tulis` + log persisten dimatikan + ruang bebas lebih besar; tulis ke userdata (izin eksplisit), uji lagi.
 2. Pengatur suhu di kernel (baca sensor CPU/baterai, turunkan beban atau akhiri uji), sebelum uji panjang.
 3. Layar 60 Hz (`j2_vsync_hz=60`) dgn 4 inti; kemulusan geser.
 4. Baterai di UI tak sesuai; sentuh 5 jari (DMA gagal); suara (belum ada driver audio, tombol volume tak berefek).
 5. callservicesd/sharingd berulang kali dimatikan (batas memori per proses); banyak layanan `timed out connecting to identityservicesd`.
-6. Buat golden v13 = v12 + `scripts/patch_dsc_nogpu.py IMG --tulis`, supaya tambalan ikut bila image ditulis ulang.
-7. Cmdline maks 255 byte (kini ±240).
+6. Cmdline maks 255 byte (kini ±240).
 
 ## Akar masalah yang sudah selesai (jangan diulang)
 | Gejala | Sebab | Perbaikan |
