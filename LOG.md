@@ -899,3 +899,9 @@ Sumber: `~/hp-logs/userdata_after23.img` (salinan selesai 17:34), diekstrak ke `
 - CI 52528715811 (kernel v29) SUKSES. 21:29 Golden v12 selesai (`scripts/mkgolden_v12.sh`, J2_SLACK=386.0546875): v11 + PreferenceBundles (79 bundel, 395 berkas decmpfs dibongkar, semua program ada: 59 di berkas + 17 di shared cache), sha256 394ac60d909eb43f3a57e9404e0f855f994beae6705b3204965edd451ac586e5. BELUM ditulis.
 - 21:45 Kernel v29 (dl52528) dikemas dua varian: `~/hp-ready/v29smp` (cpus=4, j2_halt=240 j2_wdt=300) dan `~/hp-ready/v29` (cpus=1, 4 jam).
 - **Uji HP #27 dimulai: reboot 21:46:00** (izin user 20:41), iOS v11 + kernel v29smp, batas 5 menit; tujuan: tahap inti 1 (`j2cpu: ... tahap`). Log -> `~/hp-logs/last_kmsg_pass27.bin`.
+
+### HASIL UJI HP #27 (iOS v11 + kernel v29smp, 21:46-21:51): akar masalah SMP ditemukan
+- [observasi] `inti 1 tahap 0x0 EL 0x0`: inti 1 tak menjalankan satu instruksi pun di `j2_secondary_entry`. `AFFINITY_INFO 2` (SMC64 dan SMC32) = ON_PENDING: ATF menerima CPU_ON tetapi inti belum bertenaga.
+- [dugaan kuat] Di MT6735/MT6737, sesudah PSCI CPU_ON kernel harus menyalakan daya inti sendiri lewat SPM (MTCMOS, `spm_mtcmos_ctrl_cpuN` di kernel vendor). Berikut: ambil urutan register SPM.
+- [observasi] j2_halt=240 bekerja: volume bersih, HP kembali 21:51:25. Home otomatis menekan 3x (t=150, 182, 219) tetapi `layar bangun` tak tercatat (keadaan 1 dari 4 inti; perlu dilihat lagi di uji #28).
+- 21:52 Mulai menulis golden v12 ke userdata p29 (izin user 20:41; sha256 394ac60d...86e5 dicek ulang cocok).
