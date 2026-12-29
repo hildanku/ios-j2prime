@@ -841,3 +841,5 @@ Sumber: `~/hp-logs/userdata_after23.img` (salinan selesai 17:34), diekstrak ke `
 - [observasi] ~150 stackshot watchdog (300-540 KB) `X timed out connecting to identityservicesd` dari 17 layanan (mediaserverd, callservicesd, locationd, wifid, SpringBoard, ...): identityservicesd hidup tetapi tak menjawab.
 - [observasi] Pemakai CPU terbesar pada satu stackshot: logd 110 dtk, kernel_task 83, mediaserverd 47, SpringBoard 33, launchd 32, installd 29, ReportCrash 17.
 - [dugaan] Kandidat golden v11: `ForceNoBuddy` + nonaktifkan identityservicesd (seperti CommCenter/bluetoothd/fairplayd) agar klien gagal cepat, bukan menunggu. Kebocoran mediaserverd dicari terpisah.
+- 17:43 CI 52500978354 (SMP) GAGAL: `DSB_SY` tak dikenal di `pexpert/arm/pe_identify_machine.c`; diganti `dsb sy` inline, dibangun ulang.
+- 17:40 `scripts/mkgolden_v11.sh` ditulis (v10 + identityservicesd nonaktif), image sedang dibuat; BELUM ditulis ke HP.

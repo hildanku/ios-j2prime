@@ -30,7 +30,7 @@ void mt6737t_gic_sgi(unsigned int target);
 void
 mt6737t_gic_sgi(unsigned int target)
 {
-	__builtin_arm_dsb(DSB_SY);
+	__asm__ volatile ("dsb sy");
 	MT6737T_GICD32(0xf00) = (1u << (16 + target)) | 1u;
 }
 uint32_t mt6737t_gic_ack(void) {'''),
