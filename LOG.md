@@ -973,3 +973,6 @@ Sumber: `~/hp-logs/userdata_after23.img` (salinan selesai 17:34), diekstrak ke `
 - `hp_write_userdata_delta.py`: periksa/verifikasi kini 3 kelompok paralel, hash lokal bersamaan (tetap selesai sebelum menulis). Seluruh image diperiksa 40 dtk.
 - [observasi, hanya baca] p29 berbeda dari v13 pada 113 dari 927 potongan (452 MiB). BELUM ditulis, menunggu izin.
 - [observasi TWRP] CPU 43,0 C, baterai 32,6 C, isi 85%.
+- 06:46:57-06:51:16 (izin user) **Golden v13 ditulis ke userdata p29** dgn `hp_write_userdata_delta.py`: 113 potongan (452 MiB), verifikasi seluruh image 927/927 cocok, 258 dtk. Jalur loop >= 2 GiB untuk tulis kini terbukti.
+- Paket `~/hp-ready/v32smp` ditulis ke cache+boot, baca-balik MD5 cocok. Sebelum reboot: CPU 49,1 C, baterai 33,1 C.
+- **Uji HP #32 dimulai: reboot 06:51:33** (izin user). iOS v13, kernel dl52577, 4 inti, 30 Hz, batas 5 menit, log iOS dimatikan. Tujuan: scroll Settings, Photos, geser; sisa ruang volume; Home otomatis. Log -> `~/hp-logs/last_kmsg_pass32.bin`.
