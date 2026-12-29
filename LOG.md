@@ -822,3 +822,13 @@ KOREKSI kesimpulan uji #18: lsd TIDAK mati. [observasi, dump `last_kmsg_pass18`]
 - [observasi, TWRP /proc/iomem] RAM: 0x80000000-0x9f5bffff juga RAM biasa (tak kita pakai); ATF 0x9f5c0000+; lubang 0x78000000-0x7fffffff.
 - Patch 4900 (belum diuji): RAM s/d 0x9effffff (+496 MB; lubang tak dilepas dan tidak pa_valid; halaman dikunci 4 KB; `kern.secluded_mem_mb`=0), sistem tak pernah tidur. Juga: vsync 30 Hz, GPIO86 dibiarkan, reset AP_DMA saat init. Loader/ADT MEM_SIZE baru WAJIB dgn kernel >= 4900.
 - Patch 5000 (SMP, atas permintaan user; belum diuji): `J2CPU.cpp` mendaftarkan 4 inti A53 dan menyalakannya lewat PSCI CPU_ON (0xC4000003, cadangan 0x84000003), IPI = SGI 1 GICv2, pintu masuk `j2_secondary_entry` di start.s. Aktif hanya dgn `cpus=2..4`; `cpus=1` = perilaku lama. Inti yang gagal hanya dicatat (`j2cpu:`). [observasi, TWRP] Linux di HP ini memakai PSCI v0.1 lewat SMC dan keempat inti menyala (MPIDR 0x80000000-3).
+
+### Catatan tindakan 2026-12-29 (pelengkap; permintaan user: SEMUA tindakan harus tercatat)
+- 14:51 Unduh (izin user): `git clone --depth 1 --branch IOHIDFamily-1090.270.6` dari apple-oss-distributions ke `../research/iohid-1090` (di luar git). Berkas yang dipakai disalin ke `ci/xnu4903/files/hid/`, dgn include diubah ke lokal, `<math.h>` dan `<TargetConditionals.h>` dibuang.
+- Device tree stok dibongkar dari `bahan/stock-boot-recovery/boot.img` (5 DTB, rev00-04) ke /tmp; fakta yang dipakai sudah ada di entri uji #22/#23 dan `TOUCH-DESIGN.md`.
+- Pembacaan dari TWRP (hanya baca): `/sys/devices/virtual/misc/mtgpio/pin`, `pmic_access` (0x200, 0x220, 0xa2c, 0xa72), `/sys/class/regulator`, `/proc/iomem`, `/proc/cpufreq`, `dmesg`.
+- CI: 52477189742 (dibatalkan), 52477692943 (gagal: TargetConditionals.h), 52480261932 (gagal: IOGraphicsTypes.h), 52482776473 (sukses, v23), 52488976366 (dibatalkan, digantikan), 52492694402 (sukses, v24), 52499946341 (patch 4900, untuk uji #24), 52500978354 (patch 5000 SMP, untuk uji #25).
+- Tulis HP: 15:11-15:37 userdata = golden v9 (izin user, sha256 cocok); 16:00 v23; 17:05 v24 (cache+boot, MD5 cocok). Reboot (izin user tiap kali): 16:02:13 (#22), 17:07:14 (#23).
+- 16:40 Golden v10 dibuat (sha256 10957d6ca8f8a776b08025eabf86112dad2d476441adc9ca01774a9a9a5cb247), BELUM ditulis.
+- 17:19 Mulai menyalin userdata HP (p29, 3706 MiB, hanya baca) ke `~/hp-logs/userdata_after23.img` untuk membaca laporan crash (di luar git).
+- 17:28 User memberi izin uji #24 (tulis boot/cache + reboot) begitu kernel 52499946341 siap.
