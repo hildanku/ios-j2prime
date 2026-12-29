@@ -943,3 +943,6 @@ Sumber: `~/hp-logs/userdata_after23.img` (salinan selesai 17:34), diekstrak ke `
 ### HASIL UJI HP #30: SMP BERHASIL, 4 inti
 - [observasi] `j2cpu: 4 dari 4 inti jalan` (tiap inti 5 ms, daya SPM 0x32 -> 0x4d). SpringBoard membuka layar t~133-163 dtk (#26 1 inti: ~181 dtk). Home otomatis ke-1 (t=150) membangunkan layar; user melihat home screen.
 - [observasi user] HP terasa sangat panas. [observasi TWRP 01:04:25] CPU 57,1 C, PMIC 54,1 C, baterai 35,2 C; suhu puncak saat iOS berjalan tak terekam. Belum ada pengatur suhu: uji 4 inti harus singkat.
+- 01:07:55 (izin user) Tambalan QuartzCore ditulis ke userdata p29: blok 4 KiB 90547 (kode) dan 378128 (hash), baca-balik COCOK. Blok asli di `~/hp-logs/dsc-asli/`. iOS di HP kini = v12 + tambalan ini.
+- CI 52577520547 (kernel v31) SUKSES. Paket `~/hp-ready/v31smp` (dl52577, cpus=4, 30 Hz, j2_halt=300, j2_wdt=360) ditulis ke cache+boot, baca-balik MD5 cocok. Sebelum reboot: CPU 44,9 C, baterai 35,0 C.
+- **Uji HP #31 dimulai: reboot 01:10:28** (izin user). Tujuan: apakah Settings/Photos/Messages terbuka tanpa backboardd crash; Home otomatis baru; log melingkar. Log -> `~/hp-logs/last_kmsg_pass31.bin`.
