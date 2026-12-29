@@ -38,7 +38,7 @@
 
 #include <mach/boolean.h>
 #include <libkern/OSAtomic.h>
-#include <IOKit/graphics/IOGraphicsTypes.h>
+#include "IOGraphicsTypes.h"
 
 // This should be removed, but is being used by others
 // <rdar://problem/8917741> IOHIDFamily-355 causes projects to fail to build with 'ev_lock_data_t' does not name a type
