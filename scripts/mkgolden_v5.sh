@@ -20,6 +20,6 @@ for n, k in (('com.apple.migration', 'LastSystemVersion'), ('com.apple.accountsd
     plistlib.dump({k: B}, open(f, 'wb'), fmt=plistlib.FMT_BINARY); os.chmod(f, 0o600)
 PY
 ls -la "$P"
-python3 -I scripts/mkhfsx_j2.py "$OUT" "$S" --slack-mb "${J2_SLACK:-485.98828125}" --journal-mb 8 --mkdir dev --mkdir private/tmp
+python3 -I scripts/mkhfsx_j2.py "$OUT" "$S" --slack-mb "${J2_SLACK:-485.9921875}" --journal-mb 8 --mkdir dev --mkdir private/tmp
 N=$(( $(stat -c %s "$OUT") / 512 )); echo "sektor: $N (harus = j2_emmc_len 7588920)"; [ "$N" -eq 7588920 ]
 sha256sum "$OUT" | tee "$OUT.sha256"
