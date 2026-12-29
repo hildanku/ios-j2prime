@@ -801,3 +801,11 @@ KOREKSI kesimpulan uji #18: lsd TIDAK mati. [observasi, dump `last_kmsg_pass18`]
 ### Disiapkan selama uji #22 (belum diuji di HP)
 - [observasi] Log #21: `vnode: table is full, 1024 desired, 1024 numvnodes` mendahului tiap jetsam idle (alasan vnode-limit, bukan RAM). Perbaikan: `/defaults/kern.maxvnodes` = 6144 di `mkadt_j2.py` (dibaca `unix_startup.c` lewat PE_get_default; tak perlu build kernel). [dugaan] ikut mempercepat boot pertama.
 - Sentuh: 5 jari (`J2Input.cpp`). Patch 4800: baterai PALSU 100% (`j2_battery=1`); tidak membaca s2mu005, jadi iOS tak tahu bila baterai asli habis.
+
+### HASIL UJI HP #22 (v9 + v23, 16:02-16:35)
+- [observasi] Layar masih "Hello" (purplebuddy SetupDone tak cukup), lalu putih kosong; user menekan semua tombol kecuali Power. Halt bersih, tanpa panic, log 60802 B (tidak terpotong).
+- [observasi] **Tombol terbaca kernel**: Home dan Volume Down (Volume Up tak pernah tercatat; tombol fisiknya memang lemah). Tetapi `j2hid ... (0 clients)`: backboardd tak membuka layanan. Sebab: iOS 12 membukanya lewat plugin CF, properti `IOCFPlugInTypes` belum diterbitkan (sweet/iOS 16 tak perlu). Ralat dugaan: layar putih BUKAN akibat Home (event tak sampai ke iOS).
+- [observasi] Sentuh: tulis I2C berhasil, baca 44 B timeout. Sebab: clock I2C 13,6 MHz (DT clock-frequency 0x3520 kHz), TIMING lama = ~13 kHz -> ~30 ms > batas 10 ms. Bacaan rev/fw 0x0101 tak dapat dipercaya.
+- [observasi] t=777 dtk: halaman tersedia turun ke ~21 rb lalu ~10,6 rb (vm-pageshortage); mediaserverd ikut dibunuh 3x. RAM memang masalah nyata pada boot pertama.
+- Perbaikan (belum diuji): `IOCFPlugInTypes`; TIMING 340 kHz; baca <= 8 B lewat FIFO; cek kode chip 0xe240; jatuh ke FIFO satu jari bila DMA salah; GPIO85/86 mode 0.
+- RE SpringBoard iOS 12, mode Setup bila: `BYSetupAssistantNeedsToRun` (mati total dgn `ForceNoBuddy` di com.apple.purplebuddy, dicek paling awal), perangkat belum teraktivasi ("bricked"), atau migrasi.

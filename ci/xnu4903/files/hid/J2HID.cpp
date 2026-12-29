@@ -94,6 +94,21 @@ IOHIDEventService::start(IOService *provider)
 	/* What IOHIDFamily's "IOHIDEventServiceUserClient" personality merges in. */
 	setProperty("HIDServiceSupport", kOSBooleanTrue);
 	setProperty("IOUserClientClass", "IOHIDEventServiceUserClient");
+	/* iOS 12: IOHIDEventSystem membuka layanan lewat plugin CF (Info-IOHIDFamily-Embedded.plist); tanpa ini "0 clients" (uji #22) */
+	static const char *const types[] = {
+		"0516B563-B15B-11DA-96EB-0014519758EF", "7DDEECA8-A7B4-11DA-8A0E-0014519758EF",
+		"FA12FA38-6F1A-11D4-BA0C-0005028F18D5",
+	};
+	OSDictionary *plugins = OSDictionary::withCapacity(3);
+	OSString *path = OSString::withCString("IOHIDFamily.kext/PlugIns/IOHIDLib.plugin");
+	if (plugins && path) {
+		for (unsigned i = 0; i < sizeof(types) / sizeof(types[0]); i++) {
+			plugins->setObject(types[i], path);
+		}
+		setProperty("IOCFPlugInTypes", plugins);
+	}
+	OSSafeReleaseNULL(plugins);
+	OSSafeReleaseNULL(path);
 	return true;
 }
 

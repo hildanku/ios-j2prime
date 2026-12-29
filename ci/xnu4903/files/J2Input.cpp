@@ -126,6 +126,7 @@ gpio_set_mode(int pin, int mode)
 #define BT541_ADDR  0x20
 
 static int gI2cErrLog;
+static bool gNoDma;          /* DMA tak cocok dgn FIFO: pakai FIFO, satu jari */
 
 static void
 i2c_init(void)
@@ -136,7 +137,7 @@ i2c_init(void)
 	IODelay(20);
 	REG16(gI2c, I2C_IO_CONFIG) = 0x3;               /* open drain */
 	REG16(gI2c, I2C_HS) = 0;
-	REG16(gI2c, I2C_TIMING) = (7 << 8) | 63;        /* lambat (<= ~130 kHz) */
+	REG16(gI2c, I2C_TIMING) = 19;                   /* sumber 13,6 MHz (DT clock-frequency) / 2 / 20 = 340 kHz */
 	REG16(gI2c, I2C_CONTROL) = (1 << 3) | (1 << 5); /* clock stretch + deteksi NACK */
 	REG16(gI2c, I2C_INTR_MASK) = 0;
 }
@@ -145,7 +146,8 @@ static bool
 i2c_xfer(uint8_t *buf, int len, bool read)
 {
 	uint16_t control = (1 << 3) | (1 << 5);
-	if (read) {
+	bool dma = read && len > 8;                    /* FIFO 8 byte */
+	if (dma) {
 		control |= 1 << 2;                     /* DMA_EN */
 		REG32(gDma, DMA_I2C3 + 0x00) = 0;      /* INT_FLAG */
 		REG32(gDma, DMA_I2C3 + 0x18) = 1;      /* CON: RX */
@@ -169,17 +171,17 @@ i2c_xfer(uint8_t *buf, int len, bool read)
 	uint16_t st = 0;
 	for (int i = 0; i < 2000; i++) {
 		st = REG16(gI2c, I2C_INTR_STAT);
-		if ((st & 0x6) || ((st & 0x1) && (!read || !(REG32(gDma, DMA_I2C3 + 0x08) & 1)))) {
+		if ((st & 0x6) || ((st & 0x1) && (!dma || !(REG32(gDma, DMA_I2C3 + 0x08) & 1)))) {
 			break;
 		}
 		IODelay(5);
 	}
-	if ((st & 0x7) != 0x1 || (read && (REG32(gDma, DMA_I2C3 + 0x08) & 1))) {
+	if ((st & 0x7) != 0x1 || (dma && (REG32(gDma, DMA_I2C3 + 0x08) & 1))) {
 		if (gI2cErrLog < 12) {
 			gI2cErrLog++;
 			printf("j2input: i2c %s len %d gagal, intr 0x%x\n", read ? "baca" : "tulis", len, st);
 		}
-		if (read) {
+		if (dma) {
 			REG32(gDma, DMA_I2C3 + 0x0c) = 1;  /* RST (warm) */
 		}
 		i2c_init();
@@ -188,7 +190,7 @@ i2c_xfer(uint8_t *buf, int len, bool read)
 	if (read) {
 		__asm__ volatile ("dsb sy");
 		for (int i = 0; i < len; i++) {
-			buf[i] = ((volatile uint8_t *)gDmaBuf)[i];
+			buf[i] = dma ? ((volatile uint8_t *)gDmaBuf)[i] : (uint8_t)REG16(gI2c, I2C_DATA_PORT);
 		}
 	}
 	return true;
@@ -242,24 +244,32 @@ zt_power_and_init(void)
 	gpio_set_mode(54, 1);
 	i2c_init();
 
-	/* urutan nyala firmware (driver mainline zinitix.c) */
+	/* urutan nyala firmware (driver mainline zinitix.c; kode chip di 0xcc00 seperti driver Samsung) */
+	uint8_t id[2] = { 0 };
 	if (!zt_write(0xc000, 1)) {
 		return false;
 	}
 	IODelay(10);
+	zt_read(0xcc00, id, 2);
+	printf("j2input: kode chip 0x%02x%02x (harapan 0xe240)\n", id[1], id[0]);
+	if (id[1] != 0xe2 || id[0] != 0x40) {
+		return false;
+	}
 	zt_cmd(0xc004);
 	IODelay(10);
 	zt_write(0xc002, 1);
 	IOSleep(2);
 	zt_write(0xc001, 1);
-	IOSleep(50);
+	IOSleep(150);
 
 	zt_cmd(0x0000);                    /* soft reset */
 	IOSleep(10);
-	uint8_t rev[2] = { 0 }, fw[2] = { 0 };
+	uint8_t rev[2] = { 0 }, fw[2] = { 0 }, dat[2] = { 0 };
 	zt_read(0x0011, rev, 2);
 	zt_read(0x0012, fw, 2);
-	printf("j2input: BT541 rev 0x%02x%02x fw 0x%02x%02x\n", rev[1], rev[0], fw[1], fw[0]);
+	zt_read(0x0013, dat, 2);
+	printf("j2input: BT541 rev 0x%02x%02x fw 0x%02x%02x data 0x%02x%02x (Android: fw 4, data 0x13)\n",
+	    rev[1], rev[0], fw[1], fw[0], dat[1], dat[0]);
 	zt_write(0x00f0, 0);
 	zt_write(0x00c0, 539);
 	zt_write(0x00c1, 959);
@@ -268,6 +278,12 @@ zt_power_and_init(void)
 	zt_write(0x0019, 2);
 	zt_write(0x0010, 2);
 	bool ok = zt_write(0x00f0, 0x000f);
+	/* DMA harus memberi isi yg sama dgn FIFO untuk register yg sama */
+	uint8_t d[16] = { 0 };
+	bool dmaok = zt_read(0x0011, d, sizeof(d));
+	gNoDma = !dmaok || d[0] != rev[0] || d[1] != rev[1];
+	printf("j2input: DMA %s (isi 0x%02x%02x) -> %s\n", dmaok ? "selesai" : "GAGAL", d[1], d[0],
+	    gNoDma ? "FIFO, satu jari" : "DMA, 5 jari");
 	for (int i = 0; i < 10; i++) {
 		zt_cmd(0x0003);
 		IODelay(10);
@@ -283,9 +299,13 @@ static void
 zt_poll(int *logs)
 {
 	/* u16 status; u8 finger_mask; u8 time; point[5] { u16 x, y; u8 width, sub, minor, angle } */
-	uint8_t ev[4 + 8 * ZT_FINGERS];
-	if (!zt_read(0x0080, ev, sizeof(ev))) {
+	uint8_t ev[4 + 8 * ZT_FINGERS] = { 0 };
+	if (!zt_read(0x0080, ev, gNoDma ? 8 : (int)sizeof(ev))) {
 		return;
+	}
+	if (gNoDma) {
+		ev[2] &= 1;
+		ev[4 + 5] = ev[2];                  /* sub_status di luar 8 byte: anggap EXIST selama bit jari menyala */
 	}
 	for (int i = 0; i < ZT_FINGERS; i++) {
 		const uint8_t *pt = ev + 4 + 8 * i;
@@ -317,6 +337,8 @@ j2input_thread(void *arg __unused, wait_result_t wr __unused)
 	int touch_tries = 0, logs = 0;
 
 	printf("j2input: mulai; GPIO85=%d GPIO86=%d mode %d/%d\n", gpio_din(85), gpio_din(86), gpio_mode(85), gpio_mode(86));
+	gpio_set_mode(85, 0);              /* bootloader kita meninggalkannya di mode 1; Android memakai mode 0 */
+	gpio_set_mode(86, 0);
 	for (uint32_t tick = 0;; tick++) {
 		IOSleep(16);
 
