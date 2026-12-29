@@ -1033,6 +1033,7 @@ AppleCLCD::removeClient(IOMobileFramebufferUserClient *c)
 }
 
 static uint32_t j2_swaps_logged;
+extern "C" { extern volatile uint32_t j2_swap_count; volatile uint32_t j2_swap_count; }   /* dibaca J2Input.cpp (bangunkan layar) */
 extern "C" void j2_sb_release(void);
 
 void
@@ -1040,6 +1041,7 @@ AppleCLCD::swap(const uint8_t *rec)
 {
 	uint32_t mask = get32(rec, 0xc8);
 
+	j2_swap_count++;
 	if (!fConsolePaused) {
 		uint32_t keep = 0;
 		fConsolePaused = true;

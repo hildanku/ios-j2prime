@@ -882,3 +882,8 @@ Sumber: `~/hp-logs/userdata_after23.img` (salinan selesai 17:34), diekstrak ke `
 - Konfigurasi: iOS golden v11 (ForceNoBuddy, identityservicesd nonaktif, SetupDone) + kernel v28 (dl52509, cpus=1, 30 Hz, RAM 1456 MB, `enable-hactivation-ma=1`, sentuh FIFO 1 jari).
 - [observasi, laporan user] 19:45 logo Apple; masih logo sampai 20:05; layar kunci muncul TEPAT saat user menekan Home + Volume Down (tak sampai 4 dtk, uji tidak berakhir).
 - RALAT: kesimpulan "v11 penyebab macet" SALAH. [dugaan] SpringBoard sudah siap, tetapi layar masih bingkai logo terakhir dan baru digambar saat dibangunkan tombol. Mungkin berlaku juga utk uji #25.
+- 20:12 User: mengetuk Settings -> memuat, lalu kembali ke layar KUNCI (dugaan: SpringBoard restart). 20:15:04 HP kembali ke TWRP (batas 30 mnt). Log 65570 B, terpotong di t~1502 dtk (saat Settings dibuka tak terekam).
+- [observasi, log #26] **iOS siap pada t~181 dtk (3 menit)**: SpringBoard selesai menyiapkan layar, lalu diam sampai t~1442 dtk saat user menekan tombol -> `swap 5` seketika. Logo Apple 21 menit = bingkai lama; layar iOS "tidur" (sel 12 kita abaikan). Berlaku jg utk uji lama yg "lama di logo". PETUNJUK: +-3 menit sesudah logo, tekan Home.
+- [observasi, log #26] Tanpa panic; jetsam hanya batas per-proses: callservicesd (5x), sharingd (2x, batas 14); mediaserverd dibunuh 1x (xstat=0x9).
+- Kernel berikut (v29): Home otomatis bila gambar diam 25 dtk sesudah t=150 dtk (maks 8x, berhenti bila layar berubah atau tombol dipakai); `j2_halt=14400 j2_wdt=14460` (4 jam; akhiri dgn Home + Volume Down 4 dtk).
+- CI 52523293047 (pelacak SMP) SUKSES. 20:15 mulai menyalin userdata ke `~/hp-logs/userdata_after26.img` (hanya baca) utk laporan crash Settings/SpringBoard.
