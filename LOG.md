@@ -908,3 +908,9 @@ Sumber: `~/hp-logs/userdata_after23.img` (salinan selesai 17:34), diekstrak ke `
 - 21:55 Perbaikan SMP (`J2CPU.cpp`): sesudah CPU_ON, nyalakan daya inti lewat SPM 0x10006000 (urutan `spm_mtcmos_ctrl_cpuN` kernel vendor MT6735; PWR_CON 0x218/0x21c/0x220, L1_PDN 0x264/0x26c/0x274, PWR_STATUS 0x60c/0x610 bit 12/11/10, kunci 0xb16<<16|1). Alamat SPM cocok dgn device tree HP (`sleep@10006000`). Sumber dibaca: github nasreirma/android_kernel_zte_blade_a610 `drivers/misc/mediatek/base/power/mt6735/mt_spm_mtcmos.c`. Belum diuji.
 - Golden v12 selesai ditulis (sha256 baca-balik cocok). Kernel v29 (cpus=1, Home otomatis, 4 jam) ditulis ke cache+boot (MD5 cocok).
 - **Uji HP #28 dimulai: reboot 22:18:36** (izin user 20:41), iOS v12 (boot pertama) + kernel v29. Log -> `~/hp-logs/last_kmsg_pass28.bin`. Diakhiri user dgn Home + Volume Down 4 dtk.
+
+### HASIL UJI HP #28 (iOS v12 + kernel v29, 22:18:36-22:19:41): GAGAL di awal, direset WDT
+- [observasi] Log berhenti (7776 B, tanpa panic) saat menulis jurnal HFS 8 MB (boot pertama image baru); `j2hb[1]` tak pernah tercetak. HP kembali ke TWRP ~65 dtk sesudah reboot.
+- [observasi] Pada boot pertama terdahulu `j2hb[1]` baru muncul di t=27487 ms (#22) dan 26043 ms (#25): selama penulisan jurnal thread penendang WDT tertahan. Batas WDT ~31 dtk, jadi boot pertama selama ini lolos tipis.
+- [observasi] Driver eMMC punya penendang WDT tiap 64 sektor, tetapi hanya aktif dgn `j2_emmc_wdt=1`, yang tak pernah dipasang. [dugaan kuat] itu sebab #28, dan mungkin juga reset dini uji #6 (pola log sama).
+- Perbaikan tanpa build: `j2_emmc_wdt=1` menggantikan `j2_exittrace=1` (batas cmdline 255 B). Paket v30 = kernel dl52528 + boot-arg ini, ditulis ke cache+boot. userdata tetap golden v12.
