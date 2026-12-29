@@ -809,3 +809,5 @@ KOREKSI kesimpulan uji #18: lsd TIDAK mati. [observasi, dump `last_kmsg_pass18`]
 - [observasi] t=777 dtk: halaman tersedia turun ke ~21 rb lalu ~10,6 rb (vm-pageshortage); mediaserverd ikut dibunuh 3x. RAM memang masalah nyata pada boot pertama.
 - Perbaikan (belum diuji): `IOCFPlugInTypes`; TIMING 340 kHz; baca <= 8 B lewat FIFO; cek kode chip 0xe240; jatuh ke FIFO satu jari bila DMA salah; GPIO85/86 mode 0.
 - RE SpringBoard iOS 12, mode Setup bila: `BYSetupAssistantNeedsToRun` (mati total dgn `ForceNoBuddy` di com.apple.purplebuddy, dicek paling awal), perangkat belum teraktivasi ("bricked"), atau migrasi.
+- RE aktivasi: mobileactivationd menerima boot-arg `enable-hactivation-ma=1` hanya bila `os_variant_allows_internal_security_policies`; bendera dasarnya = commpage DEV_FIRM = `PE_i_can_has_debugger` = `/chosen/debug-enabled` (kita: 1). [dugaan kuat, belum diuji] cukup boot-arg itu.
+- Rencana uji #23: userdata tetap v9 (sudah boot sekali, mestinya cepat), hanya boot/cache baru. Golden v10 (`ForceNoBuddy`) = cadangan bila Setup masih muncul.

@@ -7,17 +7,16 @@ Repo ini PUBLIK: jangan menulis keterangan pribadi user, serial/IMEI/MAC asli, a
 iOS 12.5.8 (userland iPhone6,1, build 16H88) di Samsung SM-G532G (J2 Prime, MT6737T) dengan kernel xnu-4903 buatan sendiri, sampai bisa dipakai (home screen, sentuh, tombol).
 
 ## Keadaan sekarang
-- [observasi] Uji #21: layar "Hello" Setup iOS tampil < 5 menit setelah reboot.
-- HP: `userdata` p29 = golden **v9** (Setup ditandai selesai); `cache` p27 + `boot` p14 = **v23** (kernel dl52482 = CI 52482776473, driver tombol + sentuh, `j2_input=1`).
-- Uji #22 sedang/baru berjalan (`j2_halt=1800 j2_wdt=1860`, kembali ke TWRP +-31 menit). Log -> `~/hp-logs/last_kmsg_pass22.bin`.
+- [observasi] Uji #22 (v9 + v23): layar "Hello" lagi, lalu putih kosong. Tombol Home/Vol Down terbaca kernel tetapi backboardd tak membuka layanan HID; sentuh timeout karena clock I2C salah. Rincian: LOG.md.
+- HP: di TWRP; `userdata` = golden **v9**; `cache` + `boot` = v23 (lama).
+- Kernel perbaikan: CI 52492694402 (IOCFPlugInTypes, I2C 340 kHz, 5 jari, baterai palsu). Boot-arg baru `j2_battery=1 enable-hactivation-ma=1`; ADT `kern.maxvnodes` 6144.
 
 ## Langkah berikut (urut)
-1. Baca log uji #22: cari baris `j2input:` (VGP1, rev BT541, titik, tombol) dan `j2hid:` (backboardd membuka layanan).
-2. Bila Setup masih tampil: preferensi purplebuddy tak cukup; periksa apa yang dibaca SpringBoard (status aktivasi) atau kembalikan Setup.app.
-3. Bila sentuh jalan: multi-jari (event sudah memuat 5 titik), lalu orientasi/tepi layar.
-4. Memori: sisa +-45-50 MB saat uji #20; proses idle dimatikan. Cari penghematan.
-5. Baterai palsu (IOPMPowerSource).
-6. Ditunda atas permintaan user: multi-core. Prioritas rendah: CommCenter/modem, fairplayd.
+1. Unduh kernel CI 52492694402 -> `scripts/build_m3h.sh` -> `~/hp-ready/v24` -> `hp_flash_bootcache.sh` -> minta izin reboot -> uji #23.
+2. Di log cari: `j2hid: ... open by` (backboardd membuka layanan), `j2input: kode chip` (harapan 0xe240), `j2input: jari`, `j2batt`.
+3. Bila Setup masih tampil: tulis golden v10 (`~/ipsw-j2-iphone6-1/root-v10j.img`, `ForceNoBuddy`; butuh izin eksplisit).
+4. RAM: uji #22 sempat tinggal ~41 MB dan mediaserverd dibunuh; cari penghematan.
+5. Ditunda atas permintaan user: multi-core. Prioritas rendah: CommCenter/modem, fairplayd.
 
 ## Akar masalah yang sudah selesai (jangan diulang)
 | Gejala | Sebab | Perbaikan |

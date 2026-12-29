@@ -29,5 +29,5 @@ _Static_assert(sizeof(boot_args) == 384, "sizeof");
 #define ADT_LOAD    0x46000000ull
 #define BOOTARGS_PA 0x46100000ull
 #define TOP_KDATA   0x46104000ull
-#define CMDLINE     "-v debug=0x14e cpus=1 serial=0 rd=vd0 j2_emmc=1 j2_emmc_off=7643136 j2_emmc_len=7588920 j2_emmc_rw=1 j2_rootrw=1 j2_halt=1800 j2_wdt=1860 j2_noswap=1 j2_exittrace=1 j2_display=1 j2_keystore=1 j2_input=1 j2_battery=1"
+#define CMDLINE     "-v debug=0x14e cpus=1 serial=0 rd=vd0 j2_emmc=1 j2_emmc_off=7643136 j2_emmc_len=7588920 j2_emmc_rw=1 j2_rootrw=1 j2_halt=1800 j2_wdt=1860 j2_noswap=1 j2_exittrace=1 j2_display=1 j2_keystore=1 j2_input=1 j2_battery=1 enable-hactivation-ma=1"
 #endif
