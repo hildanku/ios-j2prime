@@ -843,3 +843,6 @@ Sumber: `~/hp-logs/userdata_after23.img` (salinan selesai 17:34), diekstrak ke `
 - [dugaan] Kandidat golden v11: `ForceNoBuddy` + nonaktifkan identityservicesd (seperti CommCenter/bluetoothd/fairplayd) agar klien gagal cepat, bukan menunggu. Kebocoran mediaserverd dicari terpisah.
 - 17:43 CI 52500978354 (SMP) GAGAL: `DSB_SY` tak dikenal di `pexpert/arm/pe_identify_machine.c`; diganti `dsb sy` inline, dibangun ulang.
 - 17:40 `scripts/mkgolden_v11.sh` ditulis (v10 + identityservicesd nonaktif), image sedang dibuat; BELUM ditulis ke HP.
+- 17:45 Golden v11 selesai (sha256 d66c1c011c75737bed3c625595fa95b02238f4183138ec140dfee24e683ff476), BELUM ditulis. CI 52499946341 sukses (kernel dl52499, unduhan selesai 17:50). CI SMP diulang: 52503751277.
+- Pack/loader v25 (`~/hp-ready/v25`, pack md5 ac16a48042a2d76f6fdc71ed0c1cacd8, loader ae0dc0345be46ce9d7564cf50d11e424; RAM 1456 MB, cpus=1) ditulis ke cache+boot (baca-balik cocok).
+- **Uji HP #24 dimulai: reboot 17:52:11** (izin user 17:28), userdata tetap v9. Log -> `~/hp-logs/last_kmsg_pass24.bin`. Dicari: boot dgn RAM +496 MB, 30 Hz, tanpa panic tidur, Home terbaca, efek boot-arg aktivasi, sisa RAM.
