@@ -915,3 +915,5 @@ Sumber: `~/hp-logs/userdata_after23.img` (salinan selesai 17:34), diekstrak ke `
 - [observasi] Driver eMMC punya penendang WDT tiap 64 sektor, tetapi hanya aktif dgn `j2_emmc_wdt=1`, yang tak pernah dipasang. [dugaan kuat] itu sebab #28, dan mungkin juga reset dini uji #6 (pola log sama).
 - Perbaikan tanpa build: `j2_emmc_wdt=1` menggantikan `j2_exittrace=1` (batas cmdline 255 B). Paket v30 = kernel dl52528 + boot-arg ini, ditulis ke cache+boot. userdata tetap golden v12.
 - **Uji HP #29 dimulai: reboot 23:07:07** (izin user), iOS v12 + kernel v30 (`j2_emmc_wdt=1`). Log -> `~/hp-logs/last_kmsg_pass29.bin`.
+- 00:24 (30 Des) Uji #29 menit ke-77: [observasi user] layar masih logo Apple. [observasi] HP belum kembali ke TWRP, tak ada perangkat USB baru sejak 23:07:08. [dugaan] kernel masih hidup (bila penendang WDT berhenti, HP mestinya direset ~31 dtk); belum bisa dibedakan antara layar tidur (seperti #26) dan iOS yang macet. Belum ada tindakan ke HP; user disarankan tekan Home sekali, lalu Home + Volume Down 4 dtk. Batas otomatis ~03:07.
+- CI 52546247517 (SMP dgn penyalaan daya inti lewat SPM) SUKSES; belum diunduh/dikemas/diuji.
