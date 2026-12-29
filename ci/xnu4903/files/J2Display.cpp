@@ -1033,7 +1033,8 @@ AppleCLCD::removeClient(IOMobileFramebufferUserClient *c)
 }
 
 static uint32_t j2_swaps_logged;
-extern "C" { extern volatile uint32_t j2_swap_count; volatile uint32_t j2_swap_count; }   /* dibaca J2Input.cpp (bangunkan layar) */
+extern "C" { extern volatile uint32_t j2_swap_count; volatile uint32_t j2_swap_count;
+	extern volatile uint32_t j2_sb_ready; volatile uint32_t j2_sb_ready; }   /* dibaca J2Input.cpp (bangunkan layar) */
 extern "C" void j2_sb_release(void);
 
 void
@@ -1118,6 +1119,9 @@ IOMobileFramebufferUserClient::initWithTask(task_t owningTask, void *securityID,
 	char name[32];
 	proc_selfname(name, sizeof(name));
 	printf("j2fb: %s membuka user client tipe %u\n", name, (unsigned)type);
+	if (strncmp(name, "SpringBoard", sizeof(name)) == 0) {
+		j2_sb_ready++;
+	}
 	if (!IOUserClient::initWithTask(owningTask, securityID, type)) {
 		return false;
 	}

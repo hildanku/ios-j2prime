@@ -18,6 +18,7 @@
 extern "C" vm_offset_t ml_io_map(vm_offset_t phys_addr, vm_size_t size);
 extern "C" void j2_hid_key(int key, int down);
 extern "C" volatile uint32_t j2_swap_count;    /* J2Display.cpp */
+extern "C" volatile uint32_t j2_sb_ready;     /* J2Display.cpp: SpringBoard sudah membuka layar */
 extern "C" volatile uint32_t j2_halt_now;      /* bsd_init.c (patch 3300/3700) */
 extern "C" void j2_hid_touch(int finger, int down, int x, int y);
 
@@ -376,7 +377,8 @@ j2input_thread(void *arg __unused, wait_result_t wr __unused)
 
 		/*
 		 * Uji #26: SpringBoard siap pada t~180 dtk dgn layar "tidur"; bingkai logo Apple tertinggal sampai tombol ditekan.
-		 * Bila gambar tak berubah 25 dtk sesudah t=150 dtk dan belum ada tombol yg dipakai, tekan Home (maks 8x) sampai layar berubah.
+		 * Uji #29: boot pertama baru siap pada t>809 dtk; hitungan sejak t=150 dtk habis duluan. Maka mulai sejak SpringBoard membuka layar:
+		 * bila gambar tak berubah 25 dtk dan belum ada tombol yg dipakai, tekan Home (maks 8x) sampai layar berubah.
 		 */
 		if (j2_swap_count != last_swap) {
 			if (wakes > 0 && !used) {
@@ -391,7 +393,7 @@ j2input_thread(void *arg __unused, wait_result_t wr __unused)
 		if (!used && wakes < 8 && last_swap > 0 && still >= 1250) {
 			uint64_t ns = 0;
 			absolutetime_to_nanoseconds(mach_absolute_time(), &ns);
-			if (ns > 150ULL * 1000000000ULL) {
+			if (j2_sb_ready != 0) {
 				wakes++;
 				still = 0;
 				printf("j2input: Home otomatis ke-%d (t=%llu dtk)\n", wakes, ns / 1000000000ULL);

@@ -929,4 +929,5 @@ Sumber: `~/hp-logs/userdata_after23.img` (salinan selesai 17:34), diekstrak ke `
 - [observasi] SpringBoard baru membuka layar sesudah t=809 dtk (~14 mnt; #26: ~181 dtk). `j2hb[1]` t=29254 ms: jeda tulis jurnal boot pertama. [dugaan] lambat karena boot pertama image v12.
 - [observasi] Home otomatis habis 8x pada t=150-337 dtk, sebelum SpringBoard siap. `layar bangun` tercatat sesudahnya, tetapi itu hanya berarti gambar berubah. [dugaan] layar lalu tidur lagi sampai user menekan Home. RALAT catatan 00:35. Perbaikan berikut: hitung Home otomatis sejak SpringBoard membuka layar, bukan sejak t=150.
 - [observasi] callservicesd dan sharingd terus dimatikan karena batas memori per proses; RAM tersedia turun ke ~460 MB pada t=4658 dtk.
-- 00:41 Menyalin userdata p29 ke `~/hp-logs/userdata_after29.img` (hanya baca, per 128 MiB) utk laporan crash.
+- 00:39 Mulai menyalin userdata p29 ke `~/hp-logs/userdata_after29.img` (hanya baca, per 128 MiB) utk laporan crash.
+- 00:43 Kernel berikut (v31): (a) Home otomatis dihitung sejak SpringBoard membuka layar (`j2_sb_ready`); (b) patch 5200: 40 KB pertama log tetap, sisa ±24 KB melingkar supaya akhir uji terekam; urutkan dgn `scripts/hp/unroll_kmsg.py`. Patch log diuji di laptop (simulasi berbagai panjang log, urutan benar); belum diuji di HP.
