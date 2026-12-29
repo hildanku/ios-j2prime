@@ -1,16 +1,17 @@
 /*
  * ios-j2prime patch 4700: driver tombol + sentuh SM-G532G (MT6737T), semuanya polling.
- *  Tombol  : Volume Up = GPIO85, Home = GPIO86 (aktif rendah, DT gpio-keys);
- *            Power / Volume Down = PMIC MT6328 TOPSTATUS bit 1 / bit 2 (0 = ditekan) lewat PWRAP WACS2.
- *  Sentuh  : Zinitix BT541 @0x20 di I2C3 (0x1100f000), catu LDO VGP1 (MT6328), IRQ GPIO62 (tak dipakai, hanya dicatat).
- *            FIFO I2C hanya 8 byte, jadi status dibaca dari reg 0x0080 (4 byte) dan titik 0 dari reg 0x0082 (8 byte):
- *            satu jari dulu. [dugaan] offset register 0x0082 = byte ke-4 blok titik; verifikasi di HP lewat log j2input.
- * Aktif hanya dgn boot-arg j2_input=1. j2_i2cpins=0|1|2 memilih pin I2C3 bila bootloader belum mengaturnya.
+ *  Tombol  : Volume Up = GPIO85, Home = GPIO86 (pull-up, aktif rendah);
+ *            Power / Volume Down = PMIC MT6328 TOPSTATUS (0x220) bit 1 / bit 2 (0 = ditekan) lewat PWRAP WACS2.
+ *  Sentuh  : Zinitix BT541 @0x20 di I2C3 (0x1100f000, SDA/SCL = GPIO53/54 fungsi 1), catu VGP1 3,0 V,
+ *            IRQ GPIO62 (tak dipakai). Tulis lewat FIFO; baca titik (44 byte) lewat AP_DMA 0x11000300.
+ * Nilai pin, register PMIC dan kanal DMA dibaca dari kernel Android perangkat ini (TWRP).
+ * Aktif hanya dgn boot-arg j2_input=1.
  */
 #include <pexpert/arm64/board_config.h>
 #if defined(ARM64_BOARD_CONFIG_MT6737T)
 #include <IOKit/IOService.h>
 #include <IOKit/IOLib.h>
+#include <IOKit/IOBufferMemoryDescriptor.h>
 #include <pexpert/pexpert.h>
 #include <kern/thread.h>
 
@@ -22,11 +23,15 @@ extern "C" void j2_hid_touch(int finger, int down, int x, int y);
 #define PA_PWRAP    0x10001000UL
 #define PA_GPIO     0x10211000UL
 #define PA_I2C3     0x1100f000UL
+#define PA_APDMA    0x11000000UL
+#define DMA_I2C3    0x300
 
 #define REG32(base, off) (*(volatile uint32_t *)((base) + (off)))
 #define REG16(base, off) (*(volatile uint16_t *)((base) + (off)))
 
-static volatile uint8_t *gPeri, *gPwrap, *gGpio, *gI2c;
+static volatile uint8_t *gPeri, *gPwrap, *gGpio, *gI2c, *gDma;
+static uint8_t *gDmaBuf;
+static uint32_t gDmaPhys;
 
 /* ---------------- PMIC lewat PWRAP (sudah diinisialisasi bootloader) ---------------- */
 
@@ -102,7 +107,7 @@ gpio_set_mode(int pin, int mode)
 	REG32(gGpio, off) = (REG32(gGpio, off) & ~(7u << shift)) | ((uint32_t)mode << shift);
 }
 
-/* ---------------- I2C3 (PIO, FIFO 8 byte) ---------------- */
+/* ---------------- I2C3 (tulis FIFO, baca DMA) ---------------- */
 
 #define I2C_DATA_PORT      0x00
 #define I2C_SLAVE_ADDR     0x04
@@ -139,6 +144,17 @@ i2c_init(void)
 static bool
 i2c_xfer(uint8_t *buf, int len, bool read)
 {
+	uint16_t control = (1 << 3) | (1 << 5);
+	if (read) {
+		control |= 1 << 2;                     /* DMA_EN */
+		REG32(gDma, DMA_I2C3 + 0x00) = 0;      /* INT_FLAG */
+		REG32(gDma, DMA_I2C3 + 0x18) = 1;      /* CON: RX */
+		REG32(gDma, DMA_I2C3 + 0x20) = gDmaPhys;
+		REG32(gDma, DMA_I2C3 + 0x28) = (uint32_t)len;
+		__asm__ volatile ("dsb sy");
+		REG32(gDma, DMA_I2C3 + 0x08) = 1;      /* EN */
+	}
+	REG16(gI2c, I2C_CONTROL) = control;
 	REG16(gI2c, I2C_SLAVE_ADDR) = (BT541_ADDR << 1) | (read ? 1 : 0);
 	REG16(gI2c, I2C_INTR_STAT) = 0x1f;
 	REG16(gI2c, I2C_FIFO_ADDR_CLR) = 1;
@@ -153,24 +169,26 @@ i2c_xfer(uint8_t *buf, int len, bool read)
 	uint16_t st = 0;
 	for (int i = 0; i < 2000; i++) {
 		st = REG16(gI2c, I2C_INTR_STAT);
-		if (st & 0x7) {
+		if ((st & 0x6) || ((st & 0x1) && (!read || !(REG32(gDma, DMA_I2C3 + 0x08) & 1)))) {
 			break;
 		}
 		IODelay(5);
 	}
-	if ((st & 0x7) != 0x1) {
+	if ((st & 0x7) != 0x1 || (read && (REG32(gDma, DMA_I2C3 + 0x08) & 1))) {
 		if (gI2cErrLog < 12) {
 			gI2cErrLog++;
 			printf("j2input: i2c %s len %d gagal, intr 0x%x\n", read ? "baca" : "tulis", len, st);
 		}
-		REG16(gI2c, I2C_SOFTRESET) = 1;
-		IODelay(20);
+		if (read) {
+			REG32(gDma, DMA_I2C3 + 0x0c) = 1;  /* RST (warm) */
+		}
 		i2c_init();
 		return false;
 	}
 	if (read) {
+		__asm__ volatile ("dsb sy");
 		for (int i = 0; i < len; i++) {
-			buf[i] = (uint8_t)REG16(gI2c, I2C_DATA_PORT);
+			buf[i] = ((volatile uint8_t *)gDmaBuf)[i];
 		}
 	}
 	return true;
@@ -212,24 +230,16 @@ zt_power_and_init(void)
 	if (!a || !b) {
 		return false;
 	}
-	pmic_write(PMIC_DLDO_ANA_CON4, (uint16_t)((sel & ~0x70) | (5 << 4)));  /* 2,8 V */
+	pmic_write(PMIC_DLDO_ANA_CON4, (uint16_t)((sel & ~0x70) | (6 << 4)));  /* 3,0 V */
 	pmic_write(PMIC_VGP1_CON0, (uint16_t)(con0 | 0x2));
 	pmic_read(PMIC_VGP1_CON0, &con0);
 	pmic_read(PMIC_DLDO_ANA_CON4, &sel);
 	printf("j2input: VGP1 sesudah: CON0=0x%x ANA_CON4=0x%x\n", con0, sel);
 	IOSleep(50);
 
-	printf("j2input: mode pin I2C3 10=%d 11=%d 53=%d 54=%d 74=%d 76=%d; INT(62)=%d\n",
-	    gpio_mode(10), gpio_mode(11), gpio_mode(53), gpio_mode(54), gpio_mode(74), gpio_mode(76), gpio_din(62));
-	uint32_t pins = 99;
-	if (PE_parse_boot_argn("j2_i2cpins", &pins, sizeof(pins))) {
-		static const int set[3][3] = { { 10, 11, 6 }, { 53, 54, 1 }, { 74, 76, 4 } };
-		if (pins < 3) {
-			gpio_set_mode(set[pins][0], set[pins][2]);
-			gpio_set_mode(set[pins][1], set[pins][2]);
-			printf("j2input: pin I2C3 diset ke pilihan %u\n", pins);
-		}
-	}
+	printf("j2input: mode pin I2C3 53=%d 54=%d; INT(62)=%d\n", gpio_mode(53), gpio_mode(54), gpio_din(62));
+	gpio_set_mode(53, 1);
+	gpio_set_mode(54, 1);
 	i2c_init();
 
 	/* urutan nyala firmware (driver mainline zinitix.c) */
@@ -266,34 +276,30 @@ zt_power_and_init(void)
 }
 
 static void
-zt_poll(bool *down, int *logs)
+zt_poll(bool *down, int *lx, int *ly, int *logs)
 {
-	uint8_t hdr[4], pt[8];
-	if (!zt_read(0x0080, hdr, 4)) {
+	/* u16 status; u8 finger_mask; u8 time; point[5] { u16 x, y; u8 width, sub, minor, angle } */
+	uint8_t ev[44];
+	if (!zt_read(0x0080, ev, sizeof(ev))) {
 		return;
 	}
-	bool now = false;
-	int x = 0, y = 0;
-	if (hdr[2] & 1) {
-		if (!zt_read(0x0082, pt, 8)) {
-			return;
-		}
-		x = pt[0] | (pt[1] << 8);
-		y = pt[2] | (pt[3] << 8);
-		now = (pt[5] & 1) && !(pt[5] & 8);
-		if (*logs < 20) {
-			(*logs)++;
-			printf("j2input: titik status %02x%02x mask %02x x %d y %d sub %02x\n", hdr[1], hdr[0], hdr[2], x, y, pt[5]);
-		}
+	const uint8_t *pt = ev + 4;                 /* jari pertama saja dulu */
+	bool now = (ev[2] & 1) && (pt[5] & 1) && !(pt[5] & 8);
+	if (ev[2] && *logs < 30) {
+		(*logs)++;
+		printf("j2input: titik status %02x%02x mask %02x x %d y %d sub %02x\n", ev[1], ev[0], ev[2],
+		    pt[0] | (pt[1] << 8), pt[2] | (pt[3] << 8), pt[5]);
 	}
 	if (now) {
-		j2_hid_touch(0, 1, x, y);
+		*lx = pt[0] | (pt[1] << 8);
+		*ly = pt[2] | (pt[3] << 8);
+		j2_hid_touch(0, 1, *lx, *ly);
 		*down = true;
 	} else if (*down) {
-		j2_hid_touch(0, 0, x, y);
+		j2_hid_touch(0, 0, *lx, *ly);
 		*down = false;
 	}
-	zt_cmd(0x0003);                    /* ack */
+	zt_cmd(0x0003);                             /* ack */
 }
 
 /* ---------------- thread polling ---------------- */
@@ -303,7 +309,7 @@ j2input_thread(void *arg __unused, wait_result_t wr __unused)
 {
 	bool prev[4] = { false, false, false, false };
 	bool touch_ok = false, down = false;
-	int touch_tries = 0, logs = 0;
+	int touch_tries = 0, logs = 0, lx = 0, ly = 0;
 
 	printf("j2input: mulai; GPIO85=%d GPIO86=%d mode %d/%d\n", gpio_din(85), gpio_din(86), gpio_mode(85), gpio_mode(86));
 	for (uint32_t tick = 0;; tick++) {
@@ -325,7 +331,7 @@ j2input_thread(void *arg __unused, wait_result_t wr __unused)
 		}
 
 		if (touch_ok) {
-			zt_poll(&down, &logs);
+			zt_poll(&down, &lx, &ly, &logs);
 		} else if (touch_tries < 3 && tick == 300u + (uint32_t)touch_tries * 600u) {
 			touch_tries++;
 			touch_ok = zt_power_and_init();
@@ -352,7 +358,15 @@ J2Input::start(IOService *provider)
 	gPwrap = (volatile uint8_t *)ml_io_map(PA_PWRAP, 0x1000);
 	gGpio = (volatile uint8_t *)ml_io_map(PA_GPIO, 0x1000);
 	gI2c = (volatile uint8_t *)ml_io_map(PA_I2C3, 0x1000);
-	if (!gPeri || !gPwrap || !gGpio || !gI2c) {
+	gDma = (volatile uint8_t *)ml_io_map(PA_APDMA, 0x1000);
+	IOBufferMemoryDescriptor *md = IOBufferMemoryDescriptor::inTaskWithPhysicalMask(kernel_task,
+	    kIODirectionInOut | kIOMapInhibitCache, 64, 0xfffff000ULL);
+	if (md) {
+		md->prepare();
+		gDmaBuf = (uint8_t *)md->getBytesNoCopy();
+		gDmaPhys = (uint32_t)md->getPhysicalSegment(0, NULL, kIOMemoryMapperNone);
+	}
+	if (!gPeri || !gPwrap || !gGpio || !gI2c || !gDma || !gDmaBuf || !gDmaPhys) {
 		printf("j2input: ml_io_map gagal\n");
 		return false;
 	}
