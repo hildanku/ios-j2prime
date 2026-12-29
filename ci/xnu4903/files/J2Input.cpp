@@ -1,0 +1,366 @@
+/*
+ * ios-j2prime patch 4700: driver tombol + sentuh SM-G532G (MT6737T), semuanya polling.
+ *  Tombol  : Volume Up = GPIO85, Home = GPIO86 (aktif rendah, DT gpio-keys);
+ *            Power / Volume Down = PMIC MT6328 TOPSTATUS bit 1 / bit 2 (0 = ditekan) lewat PWRAP WACS2.
+ *  Sentuh  : Zinitix BT541 @0x20 di I2C3 (0x1100f000), catu LDO VGP1 (MT6328), IRQ GPIO62 (tak dipakai, hanya dicatat).
+ *            FIFO I2C hanya 8 byte, jadi status dibaca dari reg 0x0080 (4 byte) dan titik 0 dari reg 0x0082 (8 byte):
+ *            satu jari dulu. [dugaan] offset register 0x0082 = byte ke-4 blok titik; verifikasi di HP lewat log j2input.
+ * Aktif hanya dgn boot-arg j2_input=1. j2_i2cpins=0|1|2 memilih pin I2C3 bila bootloader belum mengaturnya.
+ */
+#include <pexpert/arm64/board_config.h>
+#if defined(ARM64_BOARD_CONFIG_MT6737T)
+#include <IOKit/IOService.h>
+#include <IOKit/IOLib.h>
+#include <pexpert/pexpert.h>
+#include <kern/thread.h>
+
+extern "C" vm_offset_t ml_io_map(vm_offset_t phys_addr, vm_size_t size);
+extern "C" void j2_hid_key(int key, int down);
+extern "C" void j2_hid_touch(int finger, int down, int x, int y);
+
+#define PA_PERICFG  0x10002000UL
+#define PA_PWRAP    0x10001000UL
+#define PA_GPIO     0x10211000UL
+#define PA_I2C3     0x1100f000UL
+
+#define REG32(base, off) (*(volatile uint32_t *)((base) + (off)))
+#define REG16(base, off) (*(volatile uint16_t *)((base) + (off)))
+
+static volatile uint8_t *gPeri, *gPwrap, *gGpio, *gI2c;
+
+/* ---------------- PMIC lewat PWRAP (sudah diinisialisasi bootloader) ---------------- */
+
+#define WACS2_CMD     0xa0
+#define WACS2_RDATA   0xa4
+#define WACS2_VLDCLR  0xa8
+#define WACS_FSM(v)   (((v) >> 16) & 7)
+
+#define PMIC_TOPSTATUS      0x0220
+#define PMIC_VGP1_CON0      0x0a2c
+#define PMIC_DLDO_ANA_CON4  0x0a72
+
+static bool
+pwrap_wait(uint32_t state)
+{
+	for (int i = 0; i < 1000; i++) {
+		uint32_t fsm = WACS_FSM(REG32(gPwrap, WACS2_RDATA));
+		if (fsm == state) {
+			return true;
+		}
+		if (state == 0 && fsm == 6) {
+			REG32(gPwrap, WACS2_VLDCLR) = 1;
+		}
+		IODelay(2);
+	}
+	return false;
+}
+
+static bool
+pmic_read(uint32_t reg, uint16_t *val)
+{
+	if (!pwrap_wait(0)) {
+		return false;
+	}
+	REG32(gPwrap, WACS2_CMD) = (reg >> 1) << 16;
+	if (!pwrap_wait(6)) {
+		return false;
+	}
+	*val = (uint16_t)REG32(gPwrap, WACS2_RDATA);
+	REG32(gPwrap, WACS2_VLDCLR) = 1;
+	return true;
+}
+
+static bool
+pmic_write(uint32_t reg, uint16_t val)
+{
+	if (!pwrap_wait(0)) {
+		return false;
+	}
+	REG32(gPwrap, WACS2_CMD) = (1u << 31) | ((reg >> 1) << 16) | val;
+	return pwrap_wait(0);
+}
+
+/* ---------------- GPIO ---------------- */
+
+static int
+gpio_din(int pin)
+{
+	return (REG32(gGpio, 0x200 + (pin / 32) * 0x10) >> (pin % 32)) & 1;
+}
+
+static int
+gpio_mode(int pin)
+{
+	return (REG32(gGpio, 0x300 + (pin / 10) * 0x10) >> ((pin % 10 >= 5 ? 16 : 0) + (pin % 5) * 3)) & 7;
+}
+
+static void
+gpio_set_mode(int pin, int mode)
+{
+	uint32_t off = 0x300 + (pin / 10) * 0x10;
+	int shift = (pin % 10 >= 5 ? 16 : 0) + (pin % 5) * 3;
+	REG32(gGpio, off) = (REG32(gGpio, off) & ~(7u << shift)) | ((uint32_t)mode << shift);
+}
+
+/* ---------------- I2C3 (PIO, FIFO 8 byte) ---------------- */
+
+#define I2C_DATA_PORT      0x00
+#define I2C_SLAVE_ADDR     0x04
+#define I2C_INTR_MASK      0x08
+#define I2C_INTR_STAT      0x0c
+#define I2C_CONTROL        0x10
+#define I2C_TRANSFER_LEN   0x14
+#define I2C_TRANSAC_LEN    0x18
+#define I2C_TIMING         0x20
+#define I2C_START          0x24
+#define I2C_FIFO_ADDR_CLR  0x38
+#define I2C_IO_CONFIG      0x40
+#define I2C_HS             0x48
+#define I2C_SOFTRESET      0x50
+
+#define BT541_ADDR  0x20
+
+static int gI2cErrLog;
+
+static void
+i2c_init(void)
+{
+	REG32(gPeri, 0x10) = (1u << 26) | (1u << 12);  /* PDN0_CLR: clock I2C3 + AP_DMA */
+	IODelay(20);
+	REG16(gI2c, I2C_SOFTRESET) = 1;
+	IODelay(20);
+	REG16(gI2c, I2C_IO_CONFIG) = 0x3;               /* open drain */
+	REG16(gI2c, I2C_HS) = 0;
+	REG16(gI2c, I2C_TIMING) = (7 << 8) | 63;        /* lambat (<= ~130 kHz) */
+	REG16(gI2c, I2C_CONTROL) = (1 << 3) | (1 << 5); /* clock stretch + deteksi NACK */
+	REG16(gI2c, I2C_INTR_MASK) = 0;
+}
+
+static bool
+i2c_xfer(uint8_t *buf, int len, bool read)
+{
+	REG16(gI2c, I2C_SLAVE_ADDR) = (BT541_ADDR << 1) | (read ? 1 : 0);
+	REG16(gI2c, I2C_INTR_STAT) = 0x1f;
+	REG16(gI2c, I2C_FIFO_ADDR_CLR) = 1;
+	REG16(gI2c, I2C_TRANSFER_LEN) = (uint16_t)len;
+	REG16(gI2c, I2C_TRANSAC_LEN) = 1;
+	if (!read) {
+		for (int i = 0; i < len; i++) {
+			REG16(gI2c, I2C_DATA_PORT) = buf[i];
+		}
+	}
+	REG16(gI2c, I2C_START) = 1;
+	uint16_t st = 0;
+	for (int i = 0; i < 2000; i++) {
+		st = REG16(gI2c, I2C_INTR_STAT);
+		if (st & 0x7) {
+			break;
+		}
+		IODelay(5);
+	}
+	if ((st & 0x7) != 0x1) {
+		if (gI2cErrLog < 12) {
+			gI2cErrLog++;
+			printf("j2input: i2c %s len %d gagal, intr 0x%x\n", read ? "baca" : "tulis", len, st);
+		}
+		REG16(gI2c, I2C_SOFTRESET) = 1;
+		IODelay(20);
+		i2c_init();
+		return false;
+	}
+	if (read) {
+		for (int i = 0; i < len; i++) {
+			buf[i] = (uint8_t)REG16(gI2c, I2C_DATA_PORT);
+		}
+	}
+	return true;
+}
+
+/* ---------------- Zinitix BT541 ---------------- */
+
+static bool
+zt_cmd(uint16_t cmd)
+{
+	uint8_t b[2] = { (uint8_t)cmd, (uint8_t)(cmd >> 8) };
+	return i2c_xfer(b, 2, false);
+}
+
+static bool
+zt_write(uint16_t reg, uint16_t val)
+{
+	uint8_t b[4] = { (uint8_t)reg, (uint8_t)(reg >> 8), (uint8_t)val, (uint8_t)(val >> 8) };
+	return i2c_xfer(b, 4, false);
+}
+
+static bool
+zt_read(uint16_t reg, uint8_t *buf, int len)
+{
+	if (!zt_cmd(reg)) {
+		return false;
+	}
+	IODelay(10);
+	return i2c_xfer(buf, len, true);
+}
+
+static bool
+zt_power_and_init(void)
+{
+	uint16_t con0 = 0, sel = 0;
+	bool a = pmic_read(PMIC_VGP1_CON0, &con0);
+	bool b = pmic_read(PMIC_DLDO_ANA_CON4, &sel);
+	printf("j2input: VGP1 sebelum: CON0=0x%x(%d) ANA_CON4=0x%x(%d)\n", con0, a, sel, b);
+	if (!a || !b) {
+		return false;
+	}
+	pmic_write(PMIC_DLDO_ANA_CON4, (uint16_t)((sel & ~0x70) | (5 << 4)));  /* 2,8 V */
+	pmic_write(PMIC_VGP1_CON0, (uint16_t)(con0 | 0x2));
+	pmic_read(PMIC_VGP1_CON0, &con0);
+	pmic_read(PMIC_DLDO_ANA_CON4, &sel);
+	printf("j2input: VGP1 sesudah: CON0=0x%x ANA_CON4=0x%x\n", con0, sel);
+	IOSleep(50);
+
+	printf("j2input: mode pin I2C3 10=%d 11=%d 53=%d 54=%d 74=%d 76=%d; INT(62)=%d\n",
+	    gpio_mode(10), gpio_mode(11), gpio_mode(53), gpio_mode(54), gpio_mode(74), gpio_mode(76), gpio_din(62));
+	uint32_t pins = 99;
+	if (PE_parse_boot_argn("j2_i2cpins", &pins, sizeof(pins))) {
+		static const int set[3][3] = { { 10, 11, 6 }, { 53, 54, 1 }, { 74, 76, 4 } };
+		if (pins < 3) {
+			gpio_set_mode(set[pins][0], set[pins][2]);
+			gpio_set_mode(set[pins][1], set[pins][2]);
+			printf("j2input: pin I2C3 diset ke pilihan %u\n", pins);
+		}
+	}
+	i2c_init();
+
+	/* urutan nyala firmware (driver mainline zinitix.c) */
+	if (!zt_write(0xc000, 1)) {
+		return false;
+	}
+	IODelay(10);
+	zt_cmd(0xc004);
+	IODelay(10);
+	zt_write(0xc002, 1);
+	IOSleep(2);
+	zt_write(0xc001, 1);
+	IOSleep(50);
+
+	zt_cmd(0x0000);                    /* soft reset */
+	IOSleep(10);
+	uint8_t rev[2] = { 0 }, fw[2] = { 0 };
+	zt_read(0x0011, rev, 2);
+	zt_read(0x0012, fw, 2);
+	printf("j2input: BT541 rev 0x%02x%02x fw 0x%02x%02x\n", rev[1], rev[0], fw[1], fw[0]);
+	zt_write(0x00f0, 0);
+	zt_write(0x00c0, 539);
+	zt_write(0x00c1, 959);
+	zt_write(0x0015, 5);
+	zt_write(0x00b0, 0);
+	zt_write(0x0019, 2);
+	zt_write(0x0010, 2);
+	bool ok = zt_write(0x00f0, 0x000f);
+	for (int i = 0; i < 10; i++) {
+		zt_cmd(0x0003);
+		IODelay(10);
+	}
+	return ok;
+}
+
+static void
+zt_poll(bool *down, int *logs)
+{
+	uint8_t hdr[4], pt[8];
+	if (!zt_read(0x0080, hdr, 4)) {
+		return;
+	}
+	bool now = false;
+	int x = 0, y = 0;
+	if (hdr[2] & 1) {
+		if (!zt_read(0x0082, pt, 8)) {
+			return;
+		}
+		x = pt[0] | (pt[1] << 8);
+		y = pt[2] | (pt[3] << 8);
+		now = (pt[5] & 1) && !(pt[5] & 8);
+		if (*logs < 20) {
+			(*logs)++;
+			printf("j2input: titik status %02x%02x mask %02x x %d y %d sub %02x\n", hdr[1], hdr[0], hdr[2], x, y, pt[5]);
+		}
+	}
+	if (now) {
+		j2_hid_touch(0, 1, x, y);
+		*down = true;
+	} else if (*down) {
+		j2_hid_touch(0, 0, x, y);
+		*down = false;
+	}
+	zt_cmd(0x0003);                    /* ack */
+}
+
+/* ---------------- thread polling ---------------- */
+
+static void
+j2input_thread(void *arg __unused, wait_result_t wr __unused)
+{
+	bool prev[4] = { false, false, false, false };
+	bool touch_ok = false, down = false;
+	int touch_tries = 0, logs = 0;
+
+	printf("j2input: mulai; GPIO85=%d GPIO86=%d mode %d/%d\n", gpio_din(85), gpio_din(86), gpio_mode(85), gpio_mode(86));
+	for (uint32_t tick = 0;; tick++) {
+		IOSleep(16);
+
+		/* indeks: 0 power, 1 vol+, 2 vol-, 3 home */
+		bool cur[4] = { prev[0], !gpio_din(85), prev[2], !gpio_din(86) };
+		uint16_t top;
+		if (pmic_read(PMIC_TOPSTATUS, &top)) {
+			cur[0] = !(top & 0x2);
+			cur[2] = !(top & 0x4);
+		}
+		for (int i = 0; i < 4; i++) {
+			if (cur[i] != prev[i]) {
+				printf("j2input: tombol %d %s\n", i, cur[i] ? "ditekan" : "dilepas");
+				j2_hid_key(i, cur[i]);
+				prev[i] = cur[i];
+			}
+		}
+
+		if (touch_ok) {
+			zt_poll(&down, &logs);
+		} else if (touch_tries < 3 && tick == 300u + (uint32_t)touch_tries * 600u) {
+			touch_tries++;
+			touch_ok = zt_power_and_init();
+			printf("j2input: sentuh %s (percobaan %d)\n", touch_ok ? "siap" : "GAGAL", touch_tries);
+		}
+	}
+}
+
+class J2Input : public IOService {
+	OSDeclareDefaultStructors(J2Input);
+public:
+	virtual bool start(IOService *provider) override;
+};
+OSDefineMetaClassAndStructors(J2Input, IOService);
+
+bool
+J2Input::start(IOService *provider)
+{
+	uint32_t v = 0;
+	if (!PE_parse_boot_argn("j2_input", &v, sizeof(v)) || !v || !IOService::start(provider)) {
+		return false;
+	}
+	gPeri = (volatile uint8_t *)ml_io_map(PA_PERICFG, 0x1000);
+	gPwrap = (volatile uint8_t *)ml_io_map(PA_PWRAP, 0x1000);
+	gGpio = (volatile uint8_t *)ml_io_map(PA_GPIO, 0x1000);
+	gI2c = (volatile uint8_t *)ml_io_map(PA_I2C3, 0x1000);
+	if (!gPeri || !gPwrap || !gGpio || !gI2c) {
+		printf("j2input: ml_io_map gagal\n");
+		return false;
+	}
+	thread_t thread;
+	if (kernel_thread_start(j2input_thread, NULL, &thread) != KERN_SUCCESS) {
+		return false;
+	}
+	thread_deallocate(thread);
+	return true;
+}
+#endif /* ARM64_BOARD_CONFIG_MT6737T */
