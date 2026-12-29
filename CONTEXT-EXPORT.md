@@ -12,7 +12,7 @@ iOS 12.5.8 (userland iPhone6,1, build 16H88) di Samsung SM-G532G (J2 Prime, MT67
 - Uji #21 memakai `j2_halt=2700 j2_wdt=2760`: HP kembali sendiri ke TWRP ±46 menit setelah reboot. Log -> `~/hp-logs/last_kmsg_pass21.bin`.
 
 ## Langkah berikut (urut)
-1. Baca log uji #21: crash, jetsam, sisa memori, respawn.
+1. (SELESAI) Log uji #21: tanpa panic/crash s/d t=1564 dtk (batas log), 17 proses idle di-jetsam, volume bersih. HP kini di TWRP.
 2. **Lewati Setup** agar sampai home screen berisi ikon. [observasi] `Applications/Setup.app` (23 MB) tidak ada di image kita, jadi "Press home to open" tak punya aplikasi untuk dibuka. Pilihan: tandai Setup selesai lewat preferensi `com.apple.purplebuddy` [dugaan: cukup], atau kembalikan Setup.app. Uji di QEMU dulu, lalu golden v9 (tulis `userdata` butuh izin eksplisit).
 3. **Tombol Home/Power/Volume** (`mtk-kpd` + `gpio_keys`), lalu **sentuh** (Zinitix BT541 di I2C3): lihat `TOUCH-DESIGN.md`. Keduanya butuh lapis HID iOS 12 di kernel.
 4. Memori: sisa ±45-50 MB saat uji #20; ±30 proses idle di-jetsam. Cari penghematan (nonaktifkan layanan tak berguna).

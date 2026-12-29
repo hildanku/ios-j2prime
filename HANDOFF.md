@@ -7,7 +7,7 @@ Remote kerja: `j2` = hildanku/ios-j2prime (PUBLIK), branch `main`. `origin` = re
 **[observasi] Layar "Hello" (Setup) iOS 12.5.8 tampil di HP asli (uji #21).** Tidak ada HOLD. Detail, langkah berikut, alur kerja, dan aturan izin: **`CONTEXT-EXPORT.md`**.
 - HP: userdata = golden v8, cache/boot = v22 (kernel CI 52456302174).
 - Yang membuka jalan: timebase ADT u64, MAC sintetis di `/chosen`, `/Library/Audio` dikembalikan, migrasi data dilewati, dan batas waktu uji diperpanjang.
-- Berikut: baca log uji #21, lewati Setup (golden v9), lalu tombol dan sentuh.
+- Berikut: lewati Setup (golden v9), lalu tombol dan sentuh.
 
 **Aturan dokumen:** jangan menaruh keterangan pribadi user di berkas .md maupun pesan commit; catat hanya fakta teknis dan keputusan.
 

@@ -788,3 +788,4 @@ KOREKSI kesimpulan uji #18: lsd TIDAK mati. [observasi, dump `last_kmsg_pass18`]
 - [dugaan] jauh lebih cepat dari uji #20 karena ini boot kedua di image yang sama (hasil pindai installd tersimpan).
 - [observasi] `Applications/Setup.app` tak ada di image; tombol dan sentuh belum punya driver. Berikut: lewati Setup, lalu input.
 - Log uji belum diambil saat entri ini ditulis (HP masih berjalan).
+- [observasi] Log uji #21 diambil (HP kembali ke TWRP 14:59:59, ±2790 dtk; volume bersih). Terekam s/d t≈1564 dtk (log 64 KB penuh). Dalam rentang itu: tanpa panic; SpringBoard, backboardd, mediaserverd tidak tercatat keluar atau crash; 17 proses idle di-jetsam (123165 halaman 4 KB sisa terendah saat jetsam). t=1564..2700 tak terekam.
