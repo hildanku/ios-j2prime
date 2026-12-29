@@ -931,3 +931,4 @@ Sumber: `~/hp-logs/userdata_after23.img` (salinan selesai 17:34), diekstrak ke `
 - [observasi] callservicesd dan sharingd terus dimatikan karena batas memori per proses; RAM tersedia turun ke ~460 MB pada t=4658 dtk.
 - 00:39 Mulai menyalin userdata p29 ke `~/hp-logs/userdata_after29.img` (hanya baca, per 128 MiB) utk laporan crash.
 - 00:43 Kernel berikut (v31): (a) Home otomatis dihitung sejak SpringBoard membuka layar (`j2_sb_ready`); (b) patch 5200: 40 KB pertama log tetap, sisa ±24 KB melingkar supaya akhir uji terekam; urutkan dgn `scripts/hp/unroll_kmsg.py`. Patch log diuji di laptop (simulasi berbagai panjang log, urutan benar); belum diuji di HP.
+- 00:43 CI 52577520547 (kernel v31) dimulai. Kernel SMP dl52546 dikemas ke `~/hp-ready/v30smp` (cpus=4, j2_halt=240, j2_wdt=300; pack 5081f8fe..., loader 4444f2c7...), BELUM ditulis ke HP. `bootargs.h` dikembalikan (cpus=1, 4 jam).
