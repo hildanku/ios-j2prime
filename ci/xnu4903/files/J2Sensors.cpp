@@ -15,6 +15,7 @@
 
 extern "C" vm_offset_t ml_io_map(vm_offset_t phys_addr, vm_size_t size);
 extern "C" volatile uint32_t j2_halt_now;       /* bsd_init.c */
+extern "C" volatile uint64_t j2_idle_abs[8];    /* osfmk/arm64/cpu.c, patch 5500 */
 extern "C" volatile uint32_t j2_swap_count;     /* J2Display.cpp */
 extern "C" volatile uint64_t j2_copy_abs;       /* J2Display.cpp: waktu menyalin piksel */
 extern "C" void j2_battery_update(int permil, int mv, int ma, int decic);   /* J2Battery.cpp */
@@ -130,7 +131,7 @@ static void
 j2_sensor_thread(void *arg __unused, wait_result_t wr __unused)
 {
 	uint32_t limit = 85, last_swap = 0;
-	uint64_t last_copy = 0, last_t = 0;
+	uint64_t last_copy = 0, last_t = 0, last_idle[4] = { 0 };
 	int hot = 0, low = 0, peak = 0, bad = 0;
 
 	PE_parse_boot_argn("j2_tmax", &limit, sizeof(limit));
@@ -180,6 +181,15 @@ j2_sensor_thread(void *arg __unused, wait_result_t wr __unused)
 				printf("j2sens: cpu %d/%d/%d (0,1 C) puncak %d; bat %s raw %x/%x/%x = %d mV %d mA %d permil; swap %u dlm %llu ms, salin %llu us/swap\n",
 				    t[0], t[1], t[2], peak, ok ? "ok" : "GAGAL", vb, cu, so, mv, ma, permil,
 				    dn, dt / 1000000ULL, dn ? dc / 1000ULL / dn : 0ULL);
+			}
+			uint32_t idle[4];
+			for (int i = 0; i < 4; i++) {
+				uint64_t a = j2_idle_abs[i];
+				idle[i] = now > last_t ? (uint32_t)((a - last_idle[i]) * 100 / (now - last_t)) : 0;
+				last_idle[i] = a;
+			}
+			if (n < 24 || n % 12 == 0) {
+				printf("j2sens: istirahat inti %u/%u/%u/%u %%\n", idle[0], idle[1], idle[2], idle[3]);
 			}
 			last_swap = sw;
 			last_copy = cp;

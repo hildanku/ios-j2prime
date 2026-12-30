@@ -387,7 +387,7 @@ j2input_thread(void *arg __unused, wait_result_t wr __unused)
 	bool touch_ok = false;
 	int touch_tries = 0, combo = 0, wakes = 0;
 	uint32_t last_swap = 0, still = 0;
-	bool used = false;
+	bool used = false, dumped = false;
 
 	printf("j2input: mulai; GPIO85=%d GPIO86=%d mode %d/%d\n", gpio_din(85), gpio_din(86), gpio_mode(85), gpio_mode(86));
 	gpio_set_mode(85, 0);              /* Volume Up: percobaan, seperti Android. Home (86) dibiarkan di mode 1: terbukti terbaca di uji #22 */
@@ -414,8 +414,11 @@ j2input_thread(void *arg __unused, wait_result_t wr __unused)
 		combo = (cur[2] && cur[3]) ? combo + 1 : 0;
 		if (combo == 200 && !j2_halt_now) {
 			printf("j2input: Home + Volume Down -> akhiri uji\n");
-			zt_dump();
 			j2_halt_now = 1;
+		}
+		if (j2_halt_now && !dumped) {              /* tombol, suhu, atau baterai */
+			dumped = true;
+			zt_dump();
 		}
 
 		/*

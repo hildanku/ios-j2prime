@@ -1149,7 +1149,10 @@ IOMobileFramebufferUserClient::initWithTask(task_t owningTask, void *securityID,
 {
 	char name[32];
 	proc_selfname(name, sizeof(name));
-	printf("j2fb: %s membuka user client tipe %u\n", name, (unsigned)type);
+	static uint32_t opens;                  /* keyboard membuka klien baru tiap ketukan (#38) */
+	if (opens++ < 40) {
+		printf("j2fb: %s membuka user client tipe %u\n", name, (unsigned)type);
+	}
 	if (strncmp(name, "SpringBoard", sizeof(name)) == 0) {
 		j2_sb_ready++;
 	}
@@ -1194,7 +1197,10 @@ IOMobileFramebufferUserClient::registerNotificationPort(mach_port_t port, UInt32
 	mach_port_t old;
 	char name[32];
 	proc_selfname(name, sizeof(name));
-	printf("j2fb: %s registerNotificationPort tipe %u refcon 0x%llx\n", name, (unsigned)type, refCon);
+	static uint32_t ports;
+	if (ports++ < 40) {
+		printf("j2fb: %s registerNotificationPort tipe %u refcon 0x%llx\n", name, (unsigned)type, refCon);
+	}
 	IOLockLock(fFB->fFLock);
 	old = fPort;
 	fPort = port;
