@@ -96,6 +96,17 @@ static int vsecsize = DEV_BSIZE;		/* ukuran blok logis (HFS dapat mengubahnya vi
 static int einited, edead, econsec_fail;
 static int vbmajor = -1, vcmajor = -1;
 static dev_t vbdev = -1;
+/* Batas uji j2_wdt berlaku juga di sini: tanpa ini I/O eMMC terus menendang WDT sesudah batas bila thread j2hb mati (uji HP #32). 0 = tanpa batas. */
+static uint32_t wdt_limit;
+static void
+em_kick(void)
+{
+	uint64_t ns;
+	absolutetime_to_nanoseconds(mach_absolute_time(), &ns);
+	if (wdt_limit == 0 || ns / 1000000000ULL < wdt_limit) {
+		*(volatile uint32_t *)(rgubase + RGU_WDT_RST) = RGU_KICK_VAL;
+	}
+}
 static lck_mtx_t *elock;
 static uint32_t sbuf[SECT / 4] __attribute__((aligned(64)));	/* satu sektor; dipakai di bawah elock */
 static uint32_t kick_cnt;
@@ -333,7 +344,7 @@ em_write_sector(uint64_t lba, const uint32_t *buf)
 		if (!e) {
 			econsec_fail = 0;
 			if (rgubase && !(++kick_cnt & 63)) {
-				*(volatile uint32_t *)(rgubase + RGU_WDT_RST) = RGU_KICK_VAL;
+				em_kick();
 			}
 			if (wlog_cnt < 8) {
 				printf("j2_emmc: tulis LBA %llu ok\n", lba);
@@ -366,7 +377,7 @@ em_read_sector(uint64_t lba, uint32_t *buf)
 		if (!e) {
 			econsec_fail = 0;
 			if (rgubase && !(++kick_cnt & 63)) {	/* meniru loader: kick tiap 64 sektor (m3h_main.c:46) */
-				*(volatile uint32_t *)(rgubase + RGU_WDT_RST) = RGU_KICK_VAL;
+				em_kick();
 			}
 			return 0;
 		}
@@ -587,6 +598,7 @@ j2_emmc_register(void)
 		return -1;
 	}
 	if (PE_parse_boot_argn("j2_emmc_wdt", &a_wdt, sizeof(a_wdt)) && a_wdt) {
+		PE_parse_boot_argn("j2_wdt", &wdt_limit, sizeof(wdt_limit));
 		rgubase = (volatile uint8_t *)ml_io_map(EM_RGU, EM_MAPSZ);
 		printf("j2_emmc: kick WDT %s\n", rgubase ? "aktif (tiap 64 sektor)" : "gagal dipetakan");
 	}
