@@ -1,7 +1,6 @@
 /*
- * ios-j2prime patch 4800: baterai PALSU (IOPMPowerSource) agar iOS tak menganggap baterai kosong.
- * Nilai tetap: 100%, daya luar tersambung, tidak mengisi. BUKAN pembacaan s2mu005 (fuel gauge I2C2 0x3b belum didukung),
- * jadi iOS tidak akan memperingatkan bila baterai asli habis. Diadaptasi dari `sweet` (SweetBattery.cpp, jalur statis).
+ * ios-j2prime patch 4800/5400: sumber daya IOPMPowerSource. Mulai dgn nilai palsu 100%; J2Sensors.cpp lalu mengisinya
+ * dgn bacaan s2mu005 asli lewat j2_battery_update(). Bila pembacaan gagal, nilai palsu yang tersisa. Diadaptasi dari `sweet` (SweetBattery.cpp, jalur statis).
  * Aktif hanya dgn boot-arg j2_battery=1.
  */
 #include <pexpert/arm64/board_config.h>
@@ -19,11 +18,13 @@ class J2Battery : public IOPMPowerSource {
 public:
 	virtual bool init(OSDictionary *dictionary) override;
 	virtual bool start(IOService *provider) override;
+	void update(int permil, int mv, int ma, int decic);
 private:
 	void put(const char *key, OSObject *value);
 	void putNumber(const char *key, uint32_t value);
 };
 OSDefineMetaClassAndStructors(J2Battery, IOPMPowerSource);
+static J2Battery *gBattery;
 
 bool
 J2Battery::init(OSDictionary *dictionary)
@@ -94,6 +95,38 @@ J2Battery::start(IOService *provider)
 	updateStatus();
 	registerService();
 	IOLog("j2batt: baterai palsu 100%% terdaftar\n");
+	gBattery = this;
 	return true;
+}
+
+void
+J2Battery::update(int permil, int mv, int ma, int decic)
+{
+	bool full = permil >= 995, ext = ma >= 0;       /* arus tak keluar dari baterai = ada daya luar */
+	uint32_t cap = (uint32_t)(J2_BATT_MAH * permil / 1000);
+	setCurrentCapacity(cap);
+	setExternalConnected(ext);
+	setExternalChargeCapable(ext);
+	setIsCharging(ext && !full);
+	setAtWarnLevel(!ext && permil <= 100);
+	setAtCriticalLevel(!ext && permil <= 40);
+	setVoltage((unsigned int)mv);
+	setAmperage(ma);
+	put("FullyCharged", (ext && full) ? kOSBooleanTrue : kOSBooleanFalse);
+	put("AppleRawExternalConnected", ext ? kOSBooleanTrue : kOSBooleanFalse);
+	putNumber("AppleRawCurrentCapacity", cap);
+	putNumber("InstantAmperage", (uint32_t)ma);
+	(void)decic;                                    /* suhu CPU bukan suhu baterai: "Temperature" tetap 25 C */
+	settingsChangedSinceUpdate = true;
+	updateStatus();
+}
+
+extern "C" void j2_battery_update(int permil, int mv, int ma, int decic);
+extern "C" void
+j2_battery_update(int permil, int mv, int ma, int decic)
+{
+	if (gBattery != NULL) {
+		gBattery->update(permil, mv, ma, decic);
+	}
 }
 #endif /* ARM64_BOARD_CONFIG_MT6737T */

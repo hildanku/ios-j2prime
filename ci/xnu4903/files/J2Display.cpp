@@ -331,13 +331,37 @@ j2_layout(J2Surface *s, OSDictionary *p)
 	if (s->width > J2_MAX_DIM || s->height > J2_MAX_DIM || s->bytesPerElement > 64 || s->elementWidth == 0 || s->elementHeight == 0) {
 		return kIOReturnBadArgument;
 	}
+	OSArray *planes = OSDynamicCast(OSArray, p->getObject("IOSurfacePlaneInfo"));
+	/* patch 5400: SpringBoard meminta 420f/420v tanpa PlaneInfo dan bytesPerRow bidang Y (uji #33-#35: ditolak 0xe00002c2) */
+	bool yuv = planes == NULL && (s->pixelFormat == 0x34323066 || s->pixelFormat == 0x34323076);
+	if (yuv) {
+		s->bytesPerElement = 1;
+		s->elementWidth = s->elementHeight = 1;
+	}
 	s->bytesPerRow = j2_u32(p, "IOSurfaceBytesPerRow", j2_row_bytes(s->width, s->elementWidth, s->bytesPerElement));
 	if (s->bytesPerRow < (uint64_t)j2_div_up(s->width, s->elementWidth) * s->bytesPerElement) {
 		return kIOReturnBadArgument;
 	}
 	end = (uint64_t)s->offset + (uint64_t)s->bytesPerRow * j2_div_up(s->height, s->elementHeight);
-	OSArray *planes = OSDynamicCast(OSArray, p->getObject("IOSurfacePlaneInfo"));
 	s->planeCount = 0;
+	if (yuv) {
+		struct j2_plane *y = &s->planes[0], *c = &s->planes[1];
+		y->width = s->width;
+		y->height = s->height;
+		y->bytesPerElement = 1;
+		c->width = j2_div_up(s->width, 2);
+		c->height = j2_div_up(s->height, 2);
+		c->bytesPerElement = 2;
+		y->elementWidth = y->elementHeight = c->elementWidth = c->elementHeight = 1;
+		y->bytesPerRow = s->bytesPerRow;
+		c->bytesPerRow = s->bytesPerRow > c->width * 2 ? s->bytesPerRow : c->width * 2;
+		y->offset = s->offset;
+		y->size = y->bytesPerRow * y->height;
+		c->offset = (uint32_t)round_page((uint64_t)y->offset + y->size);
+		c->size = c->bytesPerRow * c->height;
+		end = (uint64_t)c->offset + c->size;
+		s->planeCount = 2;
+	}
 	if (planes != NULL) {
 		uint64_t next = s->offset;
 		if (planes->getCount() > J2_MAX_PLANES) {
@@ -1034,6 +1058,7 @@ AppleCLCD::removeClient(IOMobileFramebufferUserClient *c)
 
 static uint32_t j2_swaps_logged;
 extern "C" { extern volatile uint32_t j2_swap_count; volatile uint32_t j2_swap_count;
+	extern volatile uint64_t j2_copy_abs; volatile uint64_t j2_copy_abs;     /* J2Sensors.cpp: waktu menyalin piksel */
 	extern volatile uint32_t j2_sb_ready; volatile uint32_t j2_sb_ready; }   /* dibaca J2Input.cpp (bangunkan layar) */
 extern "C" void j2_sb_release(void);
 
@@ -1103,11 +1128,13 @@ AppleCLCD::swap(const uint8_t *rec)
 		uint64_t last = (uint64_t)s->offset + (uint64_t)(sy + h - 1) * s->bytesPerRow + (uint64_t)(sx + w) * 4;
 		if (src != 0 && w > 0 && h > 0 && s->bytesPerElement == 4 && s->elementWidth == 1 && s->elementHeight == 1 &&
 		    s->memory != NULL && last <= s->memory->getLength()) {
+			uint64_t t0 = mach_absolute_time();
 			for (int32_t y = 0; y < h; y++) {
 				memcpy((void *)(fPixels + (uint64_t)(dy + y) * fRowBytes + (uint64_t)dx * 4),
 				    (const void *)(src + s->offset + (uint64_t)(sy + y) * s->bytesPerRow + (uint64_t)sx * 4),
 				    (size_t)w * 4);
 			}
+			j2_copy_abs += mach_absolute_time() - t0;
 		}
 		s->release();
 	}
