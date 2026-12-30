@@ -1035,3 +1035,4 @@ Sumber: `~/hp-logs/userdata_after23.img` (salinan selesai 17:34), diekstrak ke `
 - 09:20:12-09:23:14 v15 ditulis ke `userdata` (izin user), 180 MiB, verifikasi seluruh image COCOK. `cache`+`boot` tidak ditulis (tetap v34uni). Suhu sesudah menulis: CPU 59,2 C, baterai 34,7 C, isi 100%.
 - **Uji HP #35 dimulai: reboot 09:23:24** (izin user). iOS v15, kernel dl52649, 1 inti, 30 Hz, batas 45 menit. Log -> `~/hp-logs/last_kmsg_pass35.bin`.
 - [observasi user, dilaporkan 09:41, uji #35 masih berjalan] Home screen tampil di v15. Settings terbuka, tetapi General masih belum bisa dibuka. Aplikasi lain belum dilaporkan.
+- [observasi user, dilaporkan 09:42, uji #35 masih berjalan] RALAT baris sebelumnya: Settings > General AKHIRNYA TERBUKA, hanya lama. Pertama kali General terbuka di 1 inti (di #33 menggantung). Lama tunggu tidak diukur.
