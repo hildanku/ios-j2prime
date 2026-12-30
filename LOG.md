@@ -1076,3 +1076,4 @@ Sumber: `~/hp-logs/userdata_after23.img` (salinan selesai 17:34), diekstrak ke `
 - Risiko: bila inti tetap diam, uji macet sampai WDT dan volume kotor (jurnal diputar saat boot berikut). Kembali ke paket stabil: `~/hp-ready/v36uni`.
 - v17 ditulis ke `userdata` (izin user): 2 blok, baca-balik COCOK. Blok asli: `~/hp-logs/v17-blok-asli-hp.json`.
 - **Uji HP #37 dimulai: reboot 11:34:12** (izin user). iOS v17, kernel dl52668, 4 inti, `wfi=0`, batas 15 menit. Log -> `~/hp-logs/last_kmsg_pass37.bin`. CI kernel berikutnya: 52679776862.
+- [observasi user, uji #37] 11:34:56 logo Samsung; 11:36:08 logo Apple; 11:37:42 home screen (±3,5 menit sejak reboot). Buka aplikasi terasa lebih cepat; geser masih kurang mulus. Keyboard Messages tetap TIDAK muncul dan tampilan tak bergeser sama sekali. HP lebih panas daripada 1 inti. Layar **menekan sendiri** (sentuhan hantu). **11:41:22 layar macet**, tak merespons lagi (±7 menit sejak reboot). User menunggu HP kembali ke TWRP.
