@@ -1095,3 +1095,4 @@ Sumber: `~/hp-logs/userdata_after23.img` (salinan selesai 17:34), diekstrak ke `
   3. `BTAudioHALPlugin.driver/Info.plist`: CFPlugInTypes/Factories dikosongkan supaya tak dimuat.
 - v17 + v18 sudah diterapkan ke golden lokal `root-v16j.img` (cadangan `v17-blok-asli.json`, `v18-blok-asli.json` di folder yang sama); hasil dibongkar ulang, instruksi benar. Perilaku belum teruji.
 - **Kernel**: jari baru harus terbaca 2x berturut dalam jarak 80 piksel, koordinat di luar layar ditolak, 64 kejadian jari terakhir + jumlah yang ditolak dicetak saat uji diakhiri lewat tombol; `sel 72` hanya dicatat 8x. CI 52679776862 dibatalkan (tercakup di build baru).
+- v18 ditulis ke `userdata` (izin user): 8 blok, sha256 gabungan `8cd6b43aab0c8c50e99ef7be98cb97d27a7c8d783378f959a80c89973ab60fcc`, baca-balik COCOK. Blok asli: `~/hp-logs/v18-blok-asli-hp.json`. Kernel baru: CI 52682143485 (masih dibangun). Izin reboot uji #38 (4 inti) sudah diberikan.
