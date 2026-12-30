@@ -1009,3 +1009,14 @@ Sumber: `~/hp-logs/userdata_after23.img` (salinan selesai 17:34), diekstrak ke `
 - Langkah: (1) golden v14: nonaktifkan layanan yang tak berguna di HP ini + pastikan identityservicesd lahir atau tak ditunggu; (2) tambal jalur SplashBoard/CoreVideo; (3) 4 inti yang benar (patch 5300 untuk melacak).
 - **RALAT (dicek di HP):** `identityservicesd` TIDAK ada karena kita sendiri menonaktifkannya sejak golden v11 (`/private/var/db/com.apple.xpc.launchd/disabled.plist`), bukan karena kehabisan CPU. Yang tetap berlaku: ±17 `xpcproxy` lain siap jalan tetapi 0 dtk CPU, dan laporan "timed out" memakan 268 dari ±540 dtk. Uji #27 sudah menunjukkan penonaktifan itu tak menghilangkan laporan; saat aktif (#22/#23) layanan itu hidup tetapi tak menjawab.
 - [observasi] Laporan iOS di #33 bertanggal 1970: iOS belum membaca waktu asli (RTC).
+
+### PERSIAPAN UJI HP #34: golden v14 + kernel v34uni (dicatat 08:20, HP BELUM ditulis)
+- Golden **v14** `~/ipsw-j2-iphone6-1/root-v14j.img`, 3885527040 B, sha256 `eafe0589d539f609d634c8abcac4eb48c801e2659a277f2446172471f2cd5b30`. Dibuat `scripts/mkgolden_v14.py` dengan mengubah `root-v13j.img` di tempat lalu mengganti namanya (hemat disk). Blok asli di `v14-blok-asli.json`; mode `--balik` menghasilkan v13, hash sudah dicek cocok. Berkas image v13 terpisah tidak ada lagi.
+- Isi v14 = v13 + tiga perubahan:
+  1. IMFoundation `_IMLogGenerateStackshotWithReason` langsung kembali: menghilangkan pembuatan laporan "timed out connecting to ...".
+  2. CoreFoundation `CFDictionaryApplyFunction` langsung kembali bila dict NULL. Sebab crash SpringBoard di #33: CoreVideo `CVPixelBufferCreateWithIOSurface` menerima `IOSurfaceCopyAllValues` = NULL karena kernel kita belum menyimpan atribut surface. RALAT: bukan tekstur Metal/GPU. Perbaikan yang benar nanti di kernel.
+  3. `disabled.plist` berisi 24 layanan: 4 lama + assistantd, sharingd, rapportd, passd, akd, healthd, apsd, carkitd, cloudd, CallHistorySyncHelper, SafariBookmarksSyncAgent, parsecd, analyticsd, aggregated, atc, awdd, rtcreportingd, adid, OTATaskingAgent, softwareupdateservicesd. `imagent` dan `callservicesd` sengaja tetap hidup supaya Messages/Telepon/SpringBoard tidak menunggu.
+- Kernel CI 52649127035 (dl52649, patch 5300 `j2mon` + batas tendangan WDT eMMC): sukses. Paket `~/hp-ready/v34uni`: 1 inti, 30 Hz, `j2_halt=2700 j2_wdt=2760`; pack `694e599e...b42b`, loader `35e2efaa...a579`; verifikasi pengemasan OK. Belum teruji di HP.
+- [observasi, hanya baca] Selisih v14 dengan isi `userdata` sekarang: 48 dari 927 potongan, 192 MiB. TWRP 08:20: CPU 52,4 C, baterai 32,7 C, isi 100%.
+- Alat `hp_hfs_peek.py`: bisa membaca image lokal lewat env `J2_IMG`.
+- [observasi] Kernel menolak surface `80x80 fmt 420f planes 0 size 0` dari SpringBoard (0xe00002c2, 3x); `J2Display.cpp` perlu menghitung plane dari format. Belum diperbaiki.

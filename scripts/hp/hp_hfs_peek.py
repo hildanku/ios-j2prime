@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """Baca berkas dari volume iOS di p29 LANGSUNG dari HP (TWRP), hanya blok yang perlu, tanpa menyalin image 3,9 GB. HANYA BACA.
 Pakai: hp_hfs_peek.py ls /private/var/mobile/Library/Logs/CrashReporter      (rekursif, dgn ukuran dan waktu)
-       hp_hfs_peek.py get JALUR DIR_KELUARAN [--maks-mb 20]                    (berkas atau folder; keluaran harus di luar git)"""
+       hp_hfs_peek.py get JALUR DIR_KELUARAN [--maks-mb 20]                    (berkas atau folder; keluaran harus di luar git)
+       J2_IMG=berkas.img hp_hfs_peek.py ...                                      (baca image lokal, bukan HP)"""
 import os, struct, subprocess, sys, time
 DEV, LOOP, G2 = "/dev/block/mmcblk0p29", "/dev/block/loop7", 2 << 30
 cache, total = {}, 0
+IMG = os.environ.get("J2_IMG")
+fimg = open(IMG, "rb") if IMG else None
 CH = 256 << 10
 
 
@@ -16,6 +19,9 @@ def chunk(i, n=1):
     """dd TWRP 32-bit tak bisa melompat >= 2 GiB: pakai loop baca-saja ber-offset"""
     global total
     off = i * CH
+    if fimg:
+        total += n * CH
+        return os.pread(fimg.fileno(), n * CH, off).ljust(n * CH, b"\0")
     d, k = (DEV, i) if off < G2 else (LOOP, i - G2 // CH)
     for _ in range(4):
         b = adb("dd if=%s bs=%d skip=%d count=%d 2>/dev/null" % (d, CH, k, n))
@@ -68,9 +74,9 @@ def fread(fk, off, n):
 
 if len(sys.argv) < 3:
     sys.exit(__doc__)
-if adb("readlink /dev/block/platform/mtk-msdc.0/11230000.msdc0/by-name/userdata").strip() != DEV.encode():
+if not IMG and adb("readlink /dev/block/platform/mtk-msdc.0/11230000.msdc0/by-name/userdata").strip() != DEV.encode():
     sys.exit("userdata BUKAN p29 / HP bukan di TWRP")
-adb("losetup %s >/dev/null 2>&1 || losetup -r -o %d %s %s" % (LOOP, G2, LOOP, DEV))
+IMG or adb("losetup %s >/dev/null 2>&1 || losetup -r -o %d %s %s" % (LOOP, G2, LOOP, DEV))
 vh = rd(1024, 512)
 assert vh[:2] in (b"H+", b"HX")
 BS = struct.unpack(">I", vh[40:44])[0]
@@ -155,5 +161,5 @@ for p, e in walk(resolve(src), src):
             open(out, "wb").write(fread(fk, 0, fk[0]))
         except IOError as x:
             print("  dilewati:", x)
-adb("losetup -d %s" % LOOP)
-print("dibaca dari HP: %.1f MB" % (total / 1e6), file=sys.stderr)
+IMG or adb("losetup -d %s" % LOOP)
+print("dibaca dari %s: %.1f MB" % (IMG or "HP", total / 1e6), file=sys.stderr)
