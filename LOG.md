@@ -1037,3 +1037,21 @@ Sumber: `~/hp-logs/userdata_after23.img` (salinan selesai 17:34), diekstrak ke `
 - [observasi user, dilaporkan 09:41, uji #35 masih berjalan] Home screen tampil di v15. Settings terbuka, tetapi General masih belum bisa dibuka. Aplikasi lain belum dilaporkan.
 - [observasi user, dilaporkan 09:42, uji #35 masih berjalan] RALAT baris sebelumnya: Settings > General AKHIRNYA TERBUKA, hanya lama. Pertama kali General terbuka di 1 inti (di #33 menggantung). Lama tunggu tidak diukur.
 - [observasi user, dilaporkan 09:52, uji #35] Photos terbuka normal (di #33 tertutup paksa). Tombol navigasi Telepon bisa dipencet (di #33 mati). Keyboard Messages masih tidak muncul. Safari menutup paksa ke home screen. Geser kiri-kanan masih kurang mulus. User menilai uji sudah cukup.
+
+### HASIL UJI HP #35 (iOS v15, 1 inti, 09:23:24-09:59): KEMAJUAN; BIANG CPU JENUH DITEMUKAN
+- [observasi] Diakhiri user lewat Home + Volume Down; unmount selesai, volume bersih, bebas 278 MB. TWRP: CPU 45-48 C, baterai 34 C, isi 100%. Log `~/hp-logs/last_kmsg_pass35.bin`, laporan `~/hp-logs/after35-crash/`, preferensi `~/hp-logs/after35-cfg/`.
+- [observasi] SpringBoard tidak crash; kerusakan v14 (timed, locationd, dst.) tak muncul lagi. ndoagent SIGABRT 25x, Preferences SIGTRAP 1x (ControlCenterServices). Dimatikan karena batas memori: callservicesd 11x, imagent 3x, mediaserverd 1x, wifid 1x.
+- [observasi] Safari dan MobileSlideShow (2x) dimatikan watchdog 20 dtk (0x8badf00d); Safari hanya memakai ±0,5 dtk CPU selama itu.
+- [observasi, dari 122 tumpukan thread] 11 layanan (SpringBoard, timed, locationd, nsurlsessiond, accountsd, tccd, imagent, mediaserverd, coreduetd, callservicesd, wifid) dan Settings terus menyambung ulang ke identityservicesd, yang kita matikan sejak v11: `-[IDSDaemonController _connectToDaemonWithLaunch:...]`, tunggu sampai 120 dtk, masing-masing ±7% CPU. [kesimpulan] ini biang CPU jenuh; [dugaan] juga sebab Safari tertutup.
+- [observasi] Pada 1 inti CPU tak pernah tidur (j2mon `tidur=0`): SIGPdisabled hanya dihapus oleh IPI pertama, yang tak pernah ada di 1 inti. Ikut membuat HP panas.
+- [dugaan, belum diuji] Di 4 inti jalur WFI justru aktif; itu bisa jadi sebab tiga inti diam di #30-#32. Boot-arg bawaan xnu `wfi=0` bisa mengujinya tanpa mengubah kernel.
+- [belum diketahui] Sebab keyboard Messages tak muncul.
+
+### PERSIAPAN UJI HP #36: iOS v16 + kernel patch 5400 (dicatat 10:10, HP BELUM ditulis)
+- **iOS v16** dibuat dengan menambal volume v15 di tempat: `scripts/hp/hp_patch_v16.py`, 27 blok 4 KiB (108 KiB), cadangan blok asli + baca-balik, menolak volume kotor / jurnal berisi. Mode periksa di HP lolos. Golden lokal: `root-v16j.img` (dari v15, 21 blok; balik lewat `v16-blok-asli.json`; sha256 belum dihitung demi disk). Berkas image v15 terpisah tidak ada lagi.
+  1. IDS.framework: dua lompatan (cache+0xC5EC0D4, +0xC5F01C4) dipaksa ke jalur resmi "isNonUIInstall", jadi tak menunggu identityservicesd.
+  2. `_GSEventIsHardwareKeyboardAttached` selalu 0 dan `AppleKeyboards` diisi. Percobaan; sebab keyboard belum terbukti.
+  3. Nama perangkat "J2 Prime by svegalabs"; nama jaringan "J2-Prime".
+  4. Reduce Motion + Reduce Transparency; ndoagent dimatikan; batas memori wifid 40, callservicesd 60, imagent 80, mediaserverd (tak aktif) 90 MB.
+- **Kernel** CI 52668410544 (patch 5400): suhu CPU dibaca tiap 5 dtk, uji diakhiri bersih bila >= 85 C tiga kali berturut (`j2_tmax`); baterai asli s2mu005 (hanya dibaca), uji diakhiri bila <= 3% dan tidak diisi; 1 inti boleh tidur (`wfi=0` mematikan); surface 420f/420v tanpa PlaneInfo diterima; jumlah swap dan lama salin dicatat; `build.sh` berhenti bila patch gagal. Belum teruji di HP.
+- Rumus suhu cocok dgn sumber vendor (raw 3300 = 51,9 C); rumus persen/tegangan/arus baterai sama dgn driver s2mu005 vendor.
