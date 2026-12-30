@@ -996,3 +996,14 @@ Sumber: `~/hp-logs/userdata_after23.img` (salinan selesai 17:34), diekstrak ke `
 - [observasi user] Home screen tampil. Settings terbuka, tetapi menggantung saat "General" ditekan. Jam (Clock) benar dan berjalan. Photos menutup paksa lalu layar loading hitam. Telepon terbuka, tombol navigasi di dalamnya belum berfungsi. Browser sudah menampilkan antarmuka, tetapi masih berkedip kosong. Messages bisa dipakai, keyboard tampaknya belum muncul.
 - [observasi user] Geser kiri-kanan masih belum mulus. Layar memang masih 30 Hz (`j2fb: vsync 30 Hz`) dan digambar CPU, tanpa GPU.
 - Settings tetap menggantung (di "General") pada 1 inti, jadi masalah 4 inti bukan satu-satunya sebab. Log kernel belum diambil.
+
+### HASIL UJI HP #33 (iOS v13, 1 inti, 07:45:50-08:01): SEBAB APLIKASI TERTUTUP DITEMUKAN
+- [observasi user, tambahan] Keyboard Messages sama sekali tak muncul; semua tombol navigasi Telepon mati.
+- [observasi] Log `~/hp-logs/last_kmsg_pass33.bin`. Home otomatis BEKERJA (t=145 dan 179 dtk, layar bangun). TWRP: CPU 45,2 C, baterai 33,4 C.
+- [observasi] Home + Volume Down terbaca pada t=749 dtk, tetapi unmount baru selesai sesudah t=842 dtk (±1,5-2,5 menit), jadi tampak tak bekerja. RALAT penjelasan ke user: bukan karena hitungan tombol lambat. Volume bersih.
+- [observasi] **Saklar log ADT bekerja**: `/private/var/db/diagnostics` 0 MB; ruang bebas 307 MB sesudah uji.
+- Alat baru `scripts/hp/hp_hfs_peek.py`: baca berkas dari volume iOS langsung di HP (hanya baca, hanya blok yang perlu; 99 laporan = 39 MB, 9 dtk). Menggantikan salinan 3,9 GB. Hasil: `~/hp-logs/after33-crash/`.
+- [observasi] Photos, Settings, Telepon, Safari TIDAK crash; dimatikan watchdog iOS (0x8badf00d) karena melewati 10-20 dtk. Selama itu Photos hanya mendapat 14% CPU dan Settings 2%. RALAT: dugaan "volume penuh" bukan sebabnya (307 MB bebas, gejala tetap).
+- [observasi] ±17 proses `xpcproxy` (pid 13-61) berstatus TH_RUN tetapi waktu CPU 0 dtk sesudah > 9 menit: prioritas rendah, tak pernah mendapat giliran. `identityservicesd` tak ada di daftar proses. [kesimpulan] CPU jenuh -> identityservicesd tak pernah lahir -> 80+ laporan "timed out connecting to identityservicesd" -> CPU makin jenuh.
+- [observasi] SpringBoard crash 2x (t=366 dan 661 dtk iOS), tumpukan sama: SIGSEGV alamat 0, SplashBoard -> SpringBoard -> CoreVideo+0x18fe0 -> CoreFoundation. Ini yang tampak sebagai layar loading hitam. [dugaan] tekstur Metal tanpa GPU, sejenis tambalan QuartzCore.
+- Langkah: (1) golden v14: nonaktifkan layanan yang tak berguna di HP ini + pastikan identityservicesd lahir atau tak ditunggu; (2) tambal jalur SplashBoard/CoreVideo; (3) 4 inti yang benar (patch 5300 untuk melacak).
