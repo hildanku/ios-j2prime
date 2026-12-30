@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""J2_V=16 (default 18): iOS v16 = v15 + perubahan kecil DI TEMPAT, langsung di volume yang sudah dipakai (tanpa mengirim image 3,9 GB, tanpa boot pertama lagi).
+"""J2_V=16 (default 19): iOS v16 = v15 + perubahan kecil DI TEMPAT, langsung di volume yang sudah dipakai (tanpa mengirim image 3,9 GB, tanpa boot pertama lagi).
  1. IDS.framework: ambil jalur resmi "isNonUIInstall", jadi 11 layanan + aplikasi tak lagi menunggu/menyambung ulang identityservicesd (biang CPU jenuh #35).
  2. GraphicsServices _GSEventIsHardwareKeyboardAttached -> selalu "tidak"; daftar AppleKeyboards diisi.
  3. Nama perangkat (J2_NAMA), Reduce Motion + Reduce Transparency, ndoagent dimatikan, batas memori wifid/callservicesd/imagent/mediaserverd dinaikkan.
@@ -9,7 +9,9 @@ J2_V=18: iOS v18 = v17 +
  1. Keyboard: layar kita 270 poin, tata letak Apple paling sempit 320, jadi keyboardPrefixForWidth: mengembalikan nil (tanpa bentuk, tinggi 0).
     Kini memakai yang tersempit, dan x + lebar semua kotak tombol dikali 270/320 di CGRectForOffset:. Landscape (480) ikut mengecil; belum diurus.
  2. ProofReader: dataBundlesForLanguage: -> larik kosong (folder ProofReader.framework tak ada di image; Safari crash 3x di #37).
- 3. BTAudioHALPlugin tak dimuat (tanpa bluetoothd ia memutar satu inti penuh di mediaserverd).
+ 3. BTAudioHALPlugin tak dimuat. KELIRU: mediaserverd malah memakan 1,1 GB (#38); dibatalkan di v19.
+J2_V=19: iOS v19 = v18 + plist BTAudioHALPlugin dikembalikan + biner plugin selalu menunggu 1 dtk sebelum menyambung ulang ke bluetoothd
+ (jalurnya memang ada, tetapi hanya dipakai pada syarat tertentu; tanpa jeda = satu inti penuh). Hash halaman di CodeDirectory ikut diperbarui.
 HP di TWRP, volume harus bersih dan jurnal kosong. Blok asli disimpan ke CADANGAN.json.
 Pakai: hp_patch_ios.py CADANGAN.json                         -> hanya periksa (baca)
        J2_CONFIRM_USERDATA=ya hp_patch_ios.py CADANGAN.json    -> tulis; WAJIB izin user eksplisit
@@ -17,13 +19,13 @@ Pakai: hp_patch_ios.py CADANGAN.json                         -> hanya periksa (b
        J2_IMG=berkas.img ...                                    -> image lokal (berkas yang hanya ada di HP dilewati)"""
 import base64, hashlib, json, os, plistlib, struct, subprocess, sys, tempfile
 BAK, MODE = sys.argv[1], "".join(sys.argv[2:3])
-V = os.environ.get("J2_V", "18")
+V = os.environ.get("J2_V", "19")
 YA = os.environ.get("J2_CONFIRM_USERDATA") == "ya"
 NAMA = os.environ.get("J2_NAMA", "J2 Prime by svegalabs")
 CACHE = 0x161B3648 - 0x52F8648                      # awal dyld_shared_cache_arm64 di volume
 SLOT0 = 0x4B655FDF - 0x52F8 * 32                    # hash halaman 0, relatif terhadap awal cache
 ADRP = lambda pc, to, rd: 0x90000000 | ((((to >> 12) - (pc >> 12)) & 3) << 29) | (((((to >> 12) - (pc >> 12)) >> 2) & 0x7FFFF) << 5) | rd
-DSC = {"18": [(0x27B2B3BC, [(0x14000006, 0x14000001)]),            # tak ada yang cocok -> pakai lebar terakhir (terkecil)
+DSC = {"19": [], "18": [(0x27B2B3BC, [(0x14000006, 0x14000001)]),            # tak ada yang cocok -> pakai lebar terakhir (terkecil)
        (0x27B2ABEC, [(0xF9400FE8, 0x1E2D7004), (None, 0x1E240800), (None, 0x1E240842), (None, 0xD503201F), (None, 0xD503201F), (None, 0xD503201F)]),  # fmov s4, #0.84375; fmul s0; fmul s2; pemeriksaan stack dilepas
        (0x0916EFFC, [(None, ADRP(0x18916EFFC, 0x1ADC1B000, 8))]), (0x0916F000, [(None, 0x9103E901)])],                 # arrayWithObject: -> array
        "17": [(0x2D584064, [(0x320003E0, 0x52800000)])], "16": [(0xC5EC0D4, [(0x3700067A, 0x14000033)]),     # -[IDSDaemonController _connectToDaemonWithLaunch:...]
@@ -122,6 +124,39 @@ else:
         W.append((pos + 88, struct.pack(">Q", len(b))))
         print("%s: %d -> %d byte" % (path, size, len(b)))
 
+    def biner(path, off, old, nw):
+        """ubah satu instruksi di biner + hash halaman sha256 di CodeDirectory-nya"""
+        d, name = path.rsplit("/", 1)
+        pos, v = locate(H["resolve"](d)[2], name)
+        size, ext, nb = H["fork"](v[88:168])
+        b = H["fread"]((size, ext, nb), 0, size)
+        assert len(b) == size and not v[41] & 0x20 and sum(c for _, c in ext) == nb, "berkas terkompres/terpecah"
+        assert struct.unpack("<I", b[off:off + 4])[0] == old, "instruksi lain dari dugaan"
+        o = 32
+        for _ in range(struct.unpack("<I", b[16:20])[0]):
+            c, z = struct.unpack("<II", b[o:o + 8])
+            if c == 0x1D:
+                so, = struct.unpack("<I", b[o + 8:o + 12])
+            o += z
+        cd = so + struct.unpack(">I", b[so + 16:so + 20])[0]
+        assert struct.unpack(">I", b[cd:cd + 4])[0] == 0xFADE0C02 and b[cd + 36:cd + 40] == b"\x20\x02" + b[cd + 38:cd + 39] + b"\x0c", "CodeDirectory lain"
+        pg = off >> 12
+        slot = cd + struct.unpack(">I", b[cd + 16:cd + 20])[0] + pg * 32
+        page = bytearray(b[pg << 12:(pg + 1) << 12])
+        assert hashlib.sha256(page).digest() == b[slot:slot + 32], "hash halaman tak cocok"
+        page[off & 4095:(off & 4095) + 4] = struct.pack("<I", nw)
+
+        def vol(q):
+            for s, c in ext:
+                if q < c * BS:
+                    return s * BS + q
+                q -= c * BS
+        dg = hashlib.sha256(page).digest()
+        W.append((vol(off), struct.pack("<I", nw)))
+        for i in range(32):                         # per byte: slot boleh melintasi batas blok
+            W.append((vol(slot + i), dg[i:i + 1]))
+        print("%s+%#x: %08x -> %08x" % (path, off, old, nw))
+
     if V == "16":
         PREF = "/private/var/mobile/Library/Preferences/"
         ubah(PREF + "com.apple.Accessibility.plist", lambda o: o.update(ReduceMotionEnabled=True, EnhancedBackgroundContrastEnabled=True))
@@ -141,6 +176,10 @@ else:
             q["com.apple.mediaserverd"]["InactiveHardMemoryLimit"] = 90
         ubah("/System/Library/LaunchDaemons/com.apple.jetsamproperties.N51.plist", mem)
 
+    if V == "19":
+        P, U = "/Library/Audio/Plug-Ins/HAL/BTAudioHALPlugin.driver/", "53B219F2-4191-4DD7-97CD-DE65E85B2780"
+        ubah(P + "Info.plist", lambda o: o.update(CFPlugInFactories={U: "AudioServerPlugIn_Create"}, CFPlugInTypes={"443ABAB8-E7B3-491A-B985-BEB9187030DB": [U]}))
+        biner(P + "BTAudioHALPlugin", 0x25148, 0x34000380, 0x14000003)       # cbz -> b: selalu lewat dispatch_after 1 dtk
     if V == "18":
         ubah("/Library/Audio/Plug-Ins/HAL/BTAudioHALPlugin.driver/Info.plist", lambda o: o.update(CFPlugInTypes={}, CFPlugInFactories={}))
 

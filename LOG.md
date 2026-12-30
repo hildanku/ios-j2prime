@@ -1098,3 +1098,17 @@ Sumber: `~/hp-logs/userdata_after23.img` (salinan selesai 17:34), diekstrak ke `
 - v18 ditulis ke `userdata` (izin user): 8 blok, sha256 gabungan `8cd6b43aab0c8c50e99ef7be98cb97d27a7c8d783378f959a80c89973ab60fcc`, baca-balik COCOK. Blok asli: `~/hp-logs/v18-blok-asli-hp.json`. Kernel baru: CI 52682143485 (masih dibangun). Izin reboot uji #38 (4 inti) sudah diberikan.
 - Kernel CI 52682143485 (`dl52682`) sukses. Paket `~/hp-ready/v38smp` (`cpus=4 wfi=0 j2_halt=900 j2_wdt=1080 j2_tmax=75`; pack `04ee4700...aa0e`, loader `2e4a8eed...2333`) ditulis ke `cache`+`boot`, baca-balik COCOK.
 - **Uji HP #38 dimulai: reboot ±12:19:12** (izin user). iOS v18, 4 inti, batas 15 menit. Log -> `~/hp-logs/last_kmsg_pass38.bin`.
+
+### HASIL UJI HP #38 (iOS v18, 4 inti, `wfi=0`, 12:19:12-12:30:06)
+- [observasi user] Logo Samsung 12:19:24, logo Apple 12:21:35, home screen 12:27:10. **KEYBOARD MESSAGES MUNCUL**, tampilan naik, tombol P/hapus utuh. Saat menekan caps lock layar membeku, Home tak merespons, lalu kembali ke TWRP.
+- [observasi] Bukan caps lock: `SUHU 75,0 C >= 75 C -> akhiri uji` tercatat tepat SEBELUM ketukan caps lock (37,813); tugas dibekukan, unmount selesai t<600, volume bersih. Pengaman suhu bekerja untuk pertama kali.
+- [observasi] Suhu 58 C pada t=30 dtk (belum ada aplikasi), 73 C saat home screen. [kesimpulan] `wfi=0` = empat inti berputar tanpa henti.
+- [observasi] t=198 dtk: memori hampir habis, belasan proses dibunuh jetsam; home screen baru tampil ±t=460. Sebab dicari.
+- Log `~/hp-logs/last_kmsg_pass38.bin`.
+
+### Kernel berikutnya (patch 5500)
+- `wfi=3`: istirahat lewat WFE + event stream 79 us, cache tetap koheren, interupsi tertunda dibaca dari ISR_EL1. Alasan: `wfi=1` mengosongkan L1 lalu WFI (tersangka inti diam #30-#32), `wfi=0` terlalu panas. Belum teruji.
+- Persen istirahat per inti dicetak tiap 30 dtk; daftar sentuhan dicetak pada semua jenis akhir uji; log "membuka user client" dibatasi 40.
+- [akar, #38] Memori habis: mediaserverd 1,1 GB, 4x (JetsamEvent pada t=180-380 dtk; #36 dan #37 nol pembunuhan). Satu-satunya perubahan yang menyangkut suara = plist BTAudioHALPlugin yang dikosongkan di v18. Cara itu keliru, dibatalkan.
+- **iOS v19** (`J2_V=19`, kini default): plist plugin dikembalikan (isi sama, 1145 B); biner plugin +0x25148 `cbz` -> `b`: penangan galat XPC selalu menunggu 1 dtk (`dispatch_after` bawaan) sebelum menyambung ulang ke bluetoothd; hash halaman sha256 di CodeDirectory diperbarui. Diterapkan ke golden lokal (cadangan `v19-blok-asli.json`). HP baru DIPERIKSA: 4 blok, 16 KiB, sha256 gabungan `e920cc5fa91f8e00b70b20b2245eb0a42a017782fcecfe1e3ac5da5899a0d92c`.
+- Kernel CI 52687472720 (patch 5500) sedang dibangun. Rencana uji #39: 4 inti, `wfi=3`, `j2_tmax=80`, batas 15 menit.
