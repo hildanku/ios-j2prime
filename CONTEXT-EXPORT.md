@@ -8,8 +8,8 @@ iOS 12.5.8 (userland iPhone6,1, build 16H88) di Samsung SM-G532G (J2 Prime, MT67
 
 ## Keadaan sekarang (2026-12-30 01:20)
 - [observasi] **Home screen iOS tampil dan bisa dipakai; Settings dan Messages terbuka; 4 inti CPU jalan** (uji #30/#31). Sentuh 1 jari, Home/Volume (terbaca), RAM 1,3 GB, layar 30 Hz.
-- **TERBARU (30 Des, siang):** uji #38 (v18, 4 inti, `wfi=0`): **keyboard muncul**; uji diakhiri pengaman suhu 75 C (terasa seperti macet). HP di TWRP, `userdata` = v18, `cache`+`boot` = v38smp. Paket stabil 1 inti: `~/hp-ready/v36uni`.
-- Berikutnya uji #39: iOS v19 (4 blok, izin eksplisit; memperbaiki mediaserverd 1,1 GB akibat v18) + kernel CI 52687472720 dengan `wfi=3` (istirahat CPU lewat WFE, patch 5500), `j2_tmax=80`.
+- **TERBARU (30 Des, siang):** **uji #39 sedang berjalan** (iOS v19 + kernel dl52687, 4 inti, `wfi=3`, `j2_tmax=80`, batas 15 menit); hasil belum ada. Hasil #38 (keyboard muncul, mati karena suhu) di akhir LOG.md. Paket stabil 1 inti: `~/hp-ready/v36uni`.
+- Yang diperiksa di #39: suhu + persen istirahat inti (`j2sens`), memori mediaserverd, inti tidak diam, sentuhan hantu.
 - Jangan menjalankan emulator di laptop sampai user mengizinkan lagi.
 - **4 inti (#30-#32) macet karena WFI [kesimpulan sementara dari #37]:** pakai `wfi=0` bila `cpus=4`, atau `cpus=1`. Rincian di akhir LOG.md.
 - HP: di TWRP. `userdata` = golden **v12** + tambalan QuartzCore (dua blok 4 KiB, `scripts/hp/hp_patch_dsc.sh`; blok asli di `~/hp-logs/dsc-asli/`). `cache` + `boot` = **v31smp** (kernel dl52577 = CI 52577520547; cpus=4, 30 Hz, `j2_halt=300 j2_wdt=360`: kembali ke TWRP sesudah 5 menit).
