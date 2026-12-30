@@ -8,7 +8,7 @@ iOS 12.5.8 (userland iPhone6,1, build 16H88) di Samsung SM-G532G (J2 Prime, MT67
 
 ## Keadaan sekarang (2026-12-30 01:20)
 - [observasi] **Home screen iOS tampil dan bisa dipakai; Settings dan Messages terbuka; 4 inti CPU jalan** (uji #30/#31). Sentuh 1 jari, Home/Volume (terbaca), RAM 1,3 GB, layar 30 Hz.
-- **TERBARU (30 Des, siang):** uji #36 (v16, 1 inti) selesai, terbaik sejauh ini: Safari tak tertutup, baterai/suhu asli terbaca, 2 laporan crash saja. HP di TWRP: `userdata` = v16 (bersih), `cache`+`boot` = v37smp (4 inti, wfi=0; belum pernah dijalankan). Paket stabil: `~/hp-ready/v36uni`.
+- **TERBARU (30 Des, siang):** uji #36 (v16, 1 inti) selesai, terbaik sejauh ini: Safari tak tertutup, baterai/suhu asli terbaca, 2 laporan crash saja. `userdata` = v17, `cache`+`boot` = v37smp (4 inti, wfi=0). **Uji #37 sedang berjalan** sejak reboot 11:34:12; hasil belum ada. Paket stabil: `~/hp-ready/v36uni`.
 - Berikutnya uji #37: iOS v17 (`scripts/hp/hp_patch_ios.py`, 2 blok, izin eksplisit; keyboard lokal) + 4 inti. Layar tertahan waktu menggambar di CPU (±11 gambar/dtk), bukan salinan atau 30 Hz.
 - Jangan menjalankan emulator di laptop sampai user mengizinkan lagi.
 - **4 INTI BELUM STABIL (uji #32):** tiga inti berhenti menjawab IPI, timer kernel mati, batas 5 menit tak jalan. Pakai `cpus=1` sampai diperbaiki. Baris di bawah yang menyebut 4 inti jalan = hanya menyala. Rincian di akhir LOG.md.

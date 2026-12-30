@@ -1074,3 +1074,5 @@ Sumber: `~/hp-logs/userdata_after23.img` (salinan selesai 17:34), diekstrak ke `
 - **iOS v17** = v16 + satu instruksi UIKitCore (`+[_UIRemoteKeyboards enabled]` = NO, cache+0x2D584064): keyboard digambar aplikasi sendiri. Alat: `scripts/hp/hp_patch_ios.py` (dulu hp_patch_v16.py; `J2_V=17` default). 2 blok, 8 KiB, sha256 gabungan `d6903fa22d857225822194ee69e6671c4ec4f9601921a7549335817132ace90a`. BELUM ditulis ke HP maupun golden lokal.
 - Paket `~/hp-ready/v37smp` (kernel dl52668): `cpus=4 wfi=0 j2_halt=900 j2_wdt=1080 j2_tmax=75`; pack `cc246246...27cf`, loader `2e4a8eed...2333`; ditulis ke `cache`+`boot`, baca-balik COCOK. Tujuan: menguji dugaan bahwa WFI membuat tiga inti diam (#30-#32).
 - Risiko: bila inti tetap diam, uji macet sampai WDT dan volume kotor (jurnal diputar saat boot berikut). Kembali ke paket stabil: `~/hp-ready/v36uni`.
+- v17 ditulis ke `userdata` (izin user): 2 blok, baca-balik COCOK. Blok asli: `~/hp-logs/v17-blok-asli-hp.json`.
+- **Uji HP #37 dimulai: reboot 11:34:12** (izin user). iOS v17, kernel dl52668, 4 inti, `wfi=0`, batas 15 menit. Log -> `~/hp-logs/last_kmsg_pass37.bin`. CI kernel berikutnya: 52679776862.
