@@ -226,7 +226,13 @@ bool
 J2CPUManager::start(IOService *provider)
 {
 	unsigned int n = (unsigned int)ml_get_cpu_count();
-	if (n < 2 || !IOService::start(provider)) {
+	if (n < 2) {
+		/* patch 5400: tanpa SGI pertama SIGPdisabled tak pernah hilang, sehingga cpu_idle() tak pernah WFI dan satu inti berputar terus
+		 * (j2mon uji #34/#35: tidur=0, sig=0x80000000). `wfi=0` di boot-args mematikan WFI. */
+		mt6737t_gic_sgi(0);
+		return false;
+	}
+	if (!IOService::start(provider)) {
 		return false;
 	}
 	gJ2Count = n > J2_CPUS ? J2_CPUS : n;
