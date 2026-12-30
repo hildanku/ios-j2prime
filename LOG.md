@@ -1020,3 +1020,5 @@ Sumber: `~/hp-logs/userdata_after23.img` (salinan selesai 17:34), diekstrak ke `
 - [observasi, hanya baca] Selisih v14 dengan isi `userdata` sekarang: 48 dari 927 potongan, 192 MiB. TWRP 08:20: CPU 52,4 C, baterai 32,7 C, isi 100%.
 - Alat `hp_hfs_peek.py`: bisa membaca image lokal lewat env `J2_IMG`.
 - [observasi] Kernel menolak surface `80x80 fmt 420f planes 0 size 0` dari SpringBoard (0xe00002c2, 3x); `J2Display.cpp` perlu menghitung plane dari format. Belum diperbaiki.
+- 08:23:58-08:26:23 v14 ditulis ke `userdata` (izin user), 192 MiB, verifikasi seluruh image COCOK. Lalu paket v34uni ditulis ke `cache`+`boot`, baca-balik COCOK. Suhu sebelum reboot: CPU 50,3 C, baterai 32,7 C, isi 100%.
+- **Uji HP #34 dimulai: reboot 08:26:46** (izin user). iOS v14, kernel dl52649, 1 inti, 30 Hz, batas 45 menit. Log -> `~/hp-logs/last_kmsg_pass34.bin`.
