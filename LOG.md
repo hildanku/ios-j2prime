@@ -991,3 +991,8 @@ Sumber: `~/hp-logs/userdata_after23.img` (salinan selesai 17:34), diekstrak ke `
 - 07:47-07:48 (selama uji #33) Kernel dl52577 dgn 4 inti sempat dijalankan di QEMU untuk mencari sebab inti diam; dihentikan atas permintaan user (laptop berat). **Jangan menjalankan emulator di laptop sampai user mengizinkan lagi.**
 - Patch 5300 (`ci/xnu4903/patches/5300-j2-cpumon.sh`, belum diuji): dari penangan IRQ, tiap 10 dtk mencetak `j2mon` keadaan semua inti (jumlah IRQ, lama diam, PC terakhir, status WFI, cpu_signal), tak bergantung thread/timer_call. Membedakan "WFI tak terbangun" dari "tersangkut di kode".
 - `j2_emmc.c`: tendangan WDT driver eMMC kini berhenti sesudah `j2_wdt` detik, jadi batas uji tetap berlaku walau thread `j2hb` mati.
+
+### UJI HP #33 (iOS v13, 1 inti): pengamatan user, dicatat 07:56
+- [observasi user] Home screen tampil. Settings terbuka, tetapi menggantung saat "General" ditekan. Jam (Clock) benar dan berjalan. Photos menutup paksa lalu layar loading hitam. Telepon terbuka, tombol navigasi di dalamnya belum berfungsi. Browser sudah menampilkan antarmuka, tetapi masih berkedip kosong. Messages bisa dipakai, keyboard tampaknya belum muncul.
+- [observasi user] Geser kiri-kanan masih belum mulus. Layar memang masih 30 Hz (`j2fb: vsync 30 Hz`) dan digambar CPU, tanpa GPU.
+- Settings tetap menggantung (di "General") pada 1 inti, jadi masalah 4 inti bukan satu-satunya sebab. Log kernel belum diambil.
