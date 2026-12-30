@@ -19,8 +19,9 @@ install -m 755 AvailabilityVersions/availability.pl "$FAKEROOT/usr/local/libexec
 if [ -d "$ROOT/ci/xnu4903/patches" ]; then
   for f in "$ROOT"/ci/xnu4903/patches/*; do   # *.sh dijalankan dalam xnu/, *.patch via git apply
     [ -e "$f" ] || continue
-    case "$f" in *.sh) echo "== skrip $f"; (cd xnu && bash "$f") ;; *.patch) echo "== patch $f"; (cd xnu && git apply --whitespace=nowarn "$f") ;; esac
+    case "$f" in *.sh) echo "== skrip $f"; (cd xnu && bash "$f") ;; *.patch) echo "== patch $f"; (cd xnu && git apply --whitespace=nowarn "$f") ;; *) true ;; esac || { echo "PATCH GAGAL (rc=$?): $f"; PATCH_FAIL=1; }
   done
+  [ "${PATCH_FAIL:-0}" = 0 ] || { echo "== berhenti: ada patch yang gagal"; exit 1; }   # jangan membangun kernel setengah jadi
 fi
 # os/firehose_*_private.h (libkern/os/log.c, OSKext.cpp, subr_log.c) datang dari libdispatch, bukan dari SDK publik
 LD_TAG=$(tag libdispatch); echo "libdispatch tag: $LD_TAG"
