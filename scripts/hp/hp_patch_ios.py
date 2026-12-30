@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""J2_V=16 (default 19): iOS v16 = v15 + perubahan kecil DI TEMPAT, langsung di volume yang sudah dipakai (tanpa mengirim image 3,9 GB, tanpa boot pertama lagi).
+"""J2_V=16 (default 20): iOS v16 = v15 + perubahan kecil DI TEMPAT, langsung di volume yang sudah dipakai (tanpa mengirim image 3,9 GB, tanpa boot pertama lagi).
  1. IDS.framework: ambil jalur resmi "isNonUIInstall", jadi 11 layanan + aplikasi tak lagi menunggu/menyambung ulang identityservicesd (biang CPU jenuh #35).
  2. GraphicsServices _GSEventIsHardwareKeyboardAttached -> selalu "tidak"; daftar AppleKeyboards diisi.
  3. Nama perangkat (J2_NAMA), Reduce Motion + Reduce Transparency, ndoagent dimatikan, batas memori wifid/callservicesd/imagent/mediaserverd dinaikkan.
@@ -12,6 +12,8 @@ J2_V=18: iOS v18 = v17 +
  3. BTAudioHALPlugin tak dimuat. KELIRU: mediaserverd malah memakan 1,1 GB (#38); dibatalkan di v19.
 J2_V=19: iOS v19 = v18 + plist BTAudioHALPlugin dikembalikan + biner plugin selalu menunggu 1 dtk sebelum menyambung ulang ke bluetoothd
  (jalurnya memang ada, tetapi hanya dipakai pada syarat tertentu; tanpa jeda = satu inti penuh). Hash halaman di CodeDirectory ikut diperbarui.
+ KELIRU: jalur tunda kadang mengirim lewat sambungan kosong (SIGSEGV), dan VirtualAudio.plugin lalu memakan 1,1 GB (#39, home screen tak muncul).
+J2_V=20: iOS v20 = v19 dgn biner BTAudioHALPlugin asli (kembali seperti #36/#37; satu inti dipakai mediaserverd sampai VirtualAudio dibereskan).
 HP di TWRP, volume harus bersih dan jurnal kosong. Blok asli disimpan ke CADANGAN.json.
 Pakai: hp_patch_ios.py CADANGAN.json                         -> hanya periksa (baca)
        J2_CONFIRM_USERDATA=ya hp_patch_ios.py CADANGAN.json    -> tulis; WAJIB izin user eksplisit
@@ -19,13 +21,13 @@ Pakai: hp_patch_ios.py CADANGAN.json                         -> hanya periksa (b
        J2_IMG=berkas.img ...                                    -> image lokal (berkas yang hanya ada di HP dilewati)"""
 import base64, hashlib, json, os, plistlib, struct, subprocess, sys, tempfile
 BAK, MODE = sys.argv[1], "".join(sys.argv[2:3])
-V = os.environ.get("J2_V", "19")
+V = os.environ.get("J2_V", "20")
 YA = os.environ.get("J2_CONFIRM_USERDATA") == "ya"
 NAMA = os.environ.get("J2_NAMA", "J2 Prime by svegalabs")
 CACHE = 0x161B3648 - 0x52F8648                      # awal dyld_shared_cache_arm64 di volume
 SLOT0 = 0x4B655FDF - 0x52F8 * 32                    # hash halaman 0, relatif terhadap awal cache
 ADRP = lambda pc, to, rd: 0x90000000 | ((((to >> 12) - (pc >> 12)) & 3) << 29) | (((((to >> 12) - (pc >> 12)) >> 2) & 0x7FFFF) << 5) | rd
-DSC = {"19": [], "18": [(0x27B2B3BC, [(0x14000006, 0x14000001)]),            # tak ada yang cocok -> pakai lebar terakhir (terkecil)
+DSC = {"20": [], "19": [], "18": [(0x27B2B3BC, [(0x14000006, 0x14000001)]),            # tak ada yang cocok -> pakai lebar terakhir (terkecil)
        (0x27B2ABEC, [(0xF9400FE8, 0x1E2D7004), (None, 0x1E240800), (None, 0x1E240842), (None, 0xD503201F), (None, 0xD503201F), (None, 0xD503201F)]),  # fmov s4, #0.84375; fmul s0; fmul s2; pemeriksaan stack dilepas
        (0x0916EFFC, [(None, ADRP(0x18916EFFC, 0x1ADC1B000, 8))]), (0x0916F000, [(None, 0x9103E901)])],                 # arrayWithObject: -> array
        "17": [(0x2D584064, [(0x320003E0, 0x52800000)])], "16": [(0xC5EC0D4, [(0x3700067A, 0x14000033)]),     # -[IDSDaemonController _connectToDaemonWithLaunch:...]
@@ -176,6 +178,8 @@ else:
             q["com.apple.mediaserverd"]["InactiveHardMemoryLimit"] = 90
         ubah("/System/Library/LaunchDaemons/com.apple.jetsamproperties.N51.plist", mem)
 
+    if V == "20":
+        biner("/Library/Audio/Plug-Ins/HAL/BTAudioHALPlugin.driver/BTAudioHALPlugin", 0x25148, 0x14000003, 0x34000380)
     if V == "19":
         P, U = "/Library/Audio/Plug-Ins/HAL/BTAudioHALPlugin.driver/", "53B219F2-4191-4DD7-97CD-DE65E85B2780"
         ubah(P + "Info.plist", lambda o: o.update(CFPlugInFactories={U: "AudioServerPlugIn_Create"}, CFPlugInTypes={"443ABAB8-E7B3-491A-B985-BEB9187030DB": [U]}))

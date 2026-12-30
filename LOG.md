@@ -1115,3 +1115,13 @@ Sumber: `~/hp-logs/userdata_after23.img` (salinan selesai 17:34), diekstrak ke `
 - v19 ditulis ke `userdata` (izin user): 4 blok, sha256 gabungan `e920cc5fa91f8e00b70b20b2245eb0a42a017782fcecfe1e3ac5da5899a0d92c`, baca-balik COCOK. Blok asli: `~/hp-logs/v19-blok-asli-hp.json`. Izin reboot uji #39 (4 inti) sudah diberikan; menunggu kernel CI 52687472720.
 - Kernel CI 52687472720 (`dl52687`) sukses. Paket `~/hp-ready/v39smp` (`cpus=4 wfi=3 j2_halt=900 j2_wdt=1080 j2_tmax=80`; pack `3665c324...7af6`, loader `54e4e4cc...9817`) ditulis ke `cache`+`boot`, baca-balik COCOK.
 - **Uji HP #39 dimulai: reboot 13:00:19** (izin user). iOS v19, 4 inti, batas 15 menit. Log -> `~/hp-logs/last_kmsg_pass39.bin`.
+
+### HASIL UJI HP #39 (iOS v19, 4 inti, `wfi=3`, 13:00:19-13:19:20): home screen TIDAK muncul
+- [observasi user] Tertahan di logo Apple. [observasi] Kernel hidup sampai batas 900 dtk, unmount bersih. Log `~/hp-logs/last_kmsg_pass39.bin`, laporan `~/hp-logs/after39-crash/`.
+- **[observasi] Istirahat WFE (patch 5500) BEKERJA**: inti menganggur 54-96%, suhu 45-58 C (`wfi=0` di #38: 58-75 C), baterai mengisi, tak ada inti yang diam sebelum tugas dibekukan.
+- [observasi] mediaserverd crash 27x + 1,14 GB sampai jetsam. Dua jenis: (1) SIGSEGV di BTAudioHALPlugin+0x24ee0 (`xpc_connection_send_message` dgn sambungan nil, lewat jalur tunda) = akibat tambalan v19; (2) SIGABRT, exception C++ di antrean dispatch, sama seperti #23.
+- [observasi] Pemakan memori: `VirtualAudio.plugin` (+0x175e84 -> +0x186fc4, malloc) di dalam `AudioObjectGetPropertyData` <- CoreMedia; thread utama menunggu di `AVConferenceServerStart` -> `AudioComponentInstanceNew`.
+- [kesimpulan] Kebocoran 662 MB di #23 = masalah yang sama. [dugaan] Putaran sambung-ulang plugin Bluetooth menahan mediaserverd sebelum sampai ke sana; begitu dihentikan (v18, v19) kebocoran muncul. Plist v18 bukan sebab langsungnya (ralat catatan #38).
+- **iOS v20** (`J2_V=20`, kini default): biner plugin Bluetooth kembali asli (halaman dicocokkan dgn blok asli HP). Golden lokal sudah; HP baru DIPERIKSA: 2 blok, 8 KiB, sha256 gabungan `f33d0f777fe1b91753ea46c1def842c3e891fe6d6c64c5b3f7c6152154d8cea7`.
+- Paket `~/hp-ready/v40smp` (kernel dl52687, `cpus=4 wfi=3 j2_halt=1800 j2_wdt=2100 j2_tmax=80`; pack `f379a852...561a`, loader `621a62a2...0a4d`): OK: baca-balik cache dan boot COCOK
+- Berikut: driver audio atau perangkat suara tiruan supaya VirtualAudio tak bocor, lalu putaran plugin Bluetooth bisa dimatikan.
