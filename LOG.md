@@ -1061,3 +1061,16 @@ Sumber: `~/hp-logs/userdata_after23.img` (salinan selesai 17:34), diekstrak ke `
 - v16 ditulis ke `userdata` (izin user): 27 blok, baca-balik COCOK, 6 plist terbaca utuh dari HP. Blok asli: `~/hp-logs/v16-blok-asli-hp.json`.
 - **Uji HP #36 dimulai: reboot 11:10:01** (izin user). iOS v16, kernel dl52668, 1 inti, 30 Hz, batas 45 menit. Log -> `~/hp-logs/last_kmsg_pass36.bin`.
 - [observasi user, dilaporkan 11:23, uji #36] Home screen tampil. About: Name = "J2 Prime by svegalabs", 12.5.8, iPhone 5s, kapasitas 4 GB, tersedia 236,3 MB; model number, serial, Wi-Fi, Bluetooth N/A. About masih lama dimuat. Settings terbuka agak cepat. Ganti bahasa berfungsi. Baterai penuh + mengisi (sesuai keadaan). HP terasa lebih adem (kesan). **Safari tidak lagi tertutup sendiri**, tetapi lambat terbuka. Keyboard Messages masih TIDAK muncul (dua percobaan v16 tak menolong). Layar masih kurang mulus. User menilai banyak kemajuan; uji diakhiri lewat Home + Volume Down.
+
+### HASIL UJI HP #36 (iOS v16, 1 inti, 11:10:01-11:24:20): TERBAIK SEJAUH INI
+- [observasi] Diakhiri user (Home + Volume Down), unmount selesai, volume bersih, bebas 265 MB. Log `~/hp-logs/last_kmsg_pass36.bin`, laporan `~/hp-logs/after36-crash/`.
+- [observasi] Laporan baru hanya 2 (di #35 puluhan): mediaserverd SIGABRT 1x (saat boot, AVConference), Preferences watchdog 10 dtk 1x (Settings hanya dapat 0,002 dtk CPU; SpringBoard terbanyak, 58 dtk sejak boot). Nol pembunuhan batas memori.
+- [observasi] Driver baru bekerja: suhu CPU puncak 51,5 C; baterai 4350 mV, 96,5-99,6%, mengisi 35-111 mA. SIGPdisabled hilang (`sig=0x0`). j2mon `tidur=0` tak bisa dipakai menilai tidur (inti yang mencetak selalu sedang bangun).
+- [observasi] Layar: saat dipakai 334 swap dalam 30 dtk (±11 gambar/dtk), lama salin hanya 1,4 ms per swap. [kesimpulan] yang membatasi bukan salinan atau vsync 30 Hz, melainkan waktu menggambar di CPU; menaikkan ke 60 Hz saja tak akan membuat geser mulus.
+- [observasi] Surface 420f 80x80 SpringBoard masih ditolak: PlaneInfo ada dan bpe default 4. Diperbaiki di J2Display.cpp (belum teruji).
+- [observasi] Keyboard: `app_usage_database.plist` mencatat keyboard Messages tampil 24 dan 147 dtk, tetapi `Caches/com.apple.keyboards` hanya berisi berkas versi, tanpa gambar tombol (cache UIStatusBar terisi). Pada iOS 12 keyboard ditampilkan lewat pengatur di SpringBoard (`com.apple.UIKit.KeyboardManagement.hosted`). [dugaan] jendela keyboard tak pernah dipasang lewat jalur itu.
+
+### PERSIAPAN UJI HP #37: iOS v17 + 4 inti dengan wfi=0 (dicatat 11:32)
+- **iOS v17** = v16 + satu instruksi UIKitCore (`+[_UIRemoteKeyboards enabled]` = NO, cache+0x2D584064): keyboard digambar aplikasi sendiri. Alat: `scripts/hp/hp_patch_ios.py` (dulu hp_patch_v16.py; `J2_V=17` default). 2 blok, 8 KiB, sha256 gabungan `d6903fa22d857225822194ee69e6671c4ec4f9601921a7549335817132ace90a`. BELUM ditulis ke HP maupun golden lokal.
+- Paket `~/hp-ready/v37smp` (kernel dl52668): `cpus=4 wfi=0 j2_halt=900 j2_wdt=1080 j2_tmax=75`; pack `cc246246...27cf`, loader `2e4a8eed...2333`; ditulis ke `cache`+`boot`, baca-balik COCOK. Tujuan: menguji dugaan bahwa WFI membuat tiga inti diam (#30-#32).
+- Risiko: bila inti tetap diam, uji macet sampai WDT dan volume kotor (jurnal diputar saat boot berikut). Kembali ke paket stabil: `~/hp-ready/v36uni`.

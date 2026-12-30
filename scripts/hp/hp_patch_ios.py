@@ -1,22 +1,25 @@
 #!/usr/bin/env python3
-"""iOS v16 = v15 + perubahan kecil DI TEMPAT, langsung di volume yang sudah dipakai (tanpa mengirim image 3,9 GB, tanpa boot pertama lagi).
+"""J2_V=16 (default 17): iOS v16 = v15 + perubahan kecil DI TEMPAT, langsung di volume yang sudah dipakai (tanpa mengirim image 3,9 GB, tanpa boot pertama lagi).
  1. IDS.framework: ambil jalur resmi "isNonUIInstall", jadi 11 layanan + aplikasi tak lagi menunggu/menyambung ulang identityservicesd (biang CPU jenuh #35).
  2. GraphicsServices _GSEventIsHardwareKeyboardAttached -> selalu "tidak"; daftar AppleKeyboards diisi.
  3. Nama perangkat (J2_NAMA), Reduce Motion + Reduce Transparency, ndoagent dimatikan, batas memori wifid/callservicesd/imagent/mediaserverd dinaikkan.
+J2_V=17: iOS v17 = v16 + satu instruksi UIKitCore: +[_UIRemoteKeyboards enabled] = NO, jadi keyboard digambar aplikasi sendiri (jalur resmi Apple),
+ tanpa pengatur keyboard di SpringBoard. Dugaan: di #36 keyboard dianggap tampil, tetapi cache gambar tombol kosong.
 HP di TWRP, volume harus bersih dan jurnal kosong. Blok asli disimpan ke CADANGAN.json.
-Pakai: hp_patch_v16.py CADANGAN.json                         -> hanya periksa (baca)
-       J2_CONFIRM_USERDATA=ya hp_patch_v16.py CADANGAN.json    -> tulis; WAJIB izin user eksplisit
-       J2_CONFIRM_USERDATA=ya hp_patch_v16.py CADANGAN.json --balik   -> kembalikan blok asli
+Pakai: hp_patch_ios.py CADANGAN.json                         -> hanya periksa (baca)
+       J2_CONFIRM_USERDATA=ya hp_patch_ios.py CADANGAN.json    -> tulis; WAJIB izin user eksplisit
+       J2_CONFIRM_USERDATA=ya hp_patch_ios.py CADANGAN.json --balik   -> kembalikan blok asli
        J2_IMG=berkas.img ...                                    -> image lokal (berkas yang hanya ada di HP dilewati)"""
 import base64, hashlib, json, os, plistlib, struct, subprocess, sys, tempfile
 BAK, MODE = sys.argv[1], "".join(sys.argv[2:3])
+V = os.environ.get("J2_V", "17")
 YA = os.environ.get("J2_CONFIRM_USERDATA") == "ya"
 NAMA = os.environ.get("J2_NAMA", "J2 Prime by svegalabs")
 CACHE = 0x161B3648 - 0x52F8648                      # awal dyld_shared_cache_arm64 di volume
 SLOT0 = 0x4B655FDF - 0x52F8 * 32                    # hash halaman 0, relatif terhadap awal cache
-DSC = [(0xC5EC0D4, [(0x3700067A, 0x14000033)]),     # -[IDSDaemonController _connectToDaemonWithLaunch:...]
+DSC = {"17": [(0x2D584064, [(0x320003E0, 0x52800000)])], "16": [(0xC5EC0D4, [(0x3700067A, 0x14000033)]),     # -[IDSDaemonController _connectToDaemonWithLaunch:...]
        (0xC5F01C4, [(0x37002115, 0x14000108)]),
-       (0x3054D2C, [(None, 0x52800000), (None, 0xD65F03C0)])]
+       (0x3054D2C, [(None, 0x52800000), (None, 0xD65F03C0)])]}[V]
 
 here = os.path.dirname(os.path.abspath(__file__))
 argv, sys.argv = sys.argv, ["x", "ls", "/"]
@@ -110,23 +113,24 @@ else:
         W.append((pos + 88, struct.pack(">Q", len(b))))
         print("%s: %d -> %d byte" % (path, size, len(b)))
 
-    PREF = "/private/var/mobile/Library/Preferences/"
-    ubah(PREF + "com.apple.Accessibility.plist", lambda o: o.update(ReduceMotionEnabled=True, EnhancedBackgroundContrastEnabled=True))
-    ubah(PREF + ".GlobalPreferences.plist", lambda o: o.update(AppleKeyboards=["en_US@sw=QWERTY;hw=Automatic", "emoji@sw=Emoji"]))
-    ubah("/private/var/root/Library/Lockdown/data_ark.plist", lambda o: o.update({"-DeviceName": NAMA}))
+    if V == "16":
+        PREF = "/private/var/mobile/Library/Preferences/"
+        ubah(PREF + "com.apple.Accessibility.plist", lambda o: o.update(ReduceMotionEnabled=True, EnhancedBackgroundContrastEnabled=True))
+        ubah(PREF + ".GlobalPreferences.plist", lambda o: o.update(AppleKeyboards=["en_US@sw=QWERTY;hw=Automatic", "emoji@sw=Emoji"]))
+        ubah("/private/var/root/Library/Lockdown/data_ark.plist", lambda o: o.update({"-DeviceName": NAMA}))
 
-    def host(o):
-        o["System"]["System"].update(ComputerName=NAMA, HostName="J2-Prime")
-        o["System"]["Network"]["HostNames"]["LocalHostName"] = "J2-Prime"
-    ubah("/private/var/preferences/SystemConfiguration/preferences.plist", host)
-    ubah("/private/var/db/com.apple.xpc.launchd/disabled.plist", lambda o: o.update({"com.apple.ndoagent": True}))
+        def host(o):
+            o["System"]["System"].update(ComputerName=NAMA, HostName="J2-Prime")
+            o["System"]["Network"]["HostNames"]["LocalHostName"] = "J2-Prime"
+        ubah("/private/var/preferences/SystemConfiguration/preferences.plist", host)
+        ubah("/private/var/db/com.apple.xpc.launchd/disabled.plist", lambda o: o.update({"com.apple.ndoagent": True}))
 
-    def mem(o):
-        q = o["Version4"]["Daemon"]["Override"]
-        for k, a in (("com.apple.wifid", 40), ("com.apple.telephonyutilities.callservicesd", 60), ("com.apple.imagent", 80)):
-            q[k].update(ActiveSoftMemoryLimit=a, InactiveHardMemoryLimit=a)
-        q["com.apple.mediaserverd"]["InactiveHardMemoryLimit"] = 90
-    ubah("/System/Library/LaunchDaemons/com.apple.jetsamproperties.N51.plist", mem)
+        def mem(o):
+            q = o["Version4"]["Daemon"]["Override"]
+            for k, a in (("com.apple.wifid", 40), ("com.apple.telephonyutilities.callservicesd", 60), ("com.apple.imagent", 80)):
+                q[k].update(ActiveSoftMemoryLimit=a, InactiveHardMemoryLimit=a)
+            q["com.apple.mediaserverd"]["InactiveHardMemoryLimit"] = 90
+        ubah("/System/Library/LaunchDaemons/com.apple.jetsamproperties.N51.plist", mem)
 
     new = {}
     for o, b in W:                                  # gabungkan ke blok 4 KiB
