@@ -1058,3 +1058,5 @@ Sumber: `~/hp-logs/userdata_after23.img` (salinan selesai 17:34), diekstrak ke `
 - Kernel CI 52668410544 (`dl52668`) sukses, tak ada patch gagal. Paket `~/hp-ready/v36uni`: 1 inti, 30 Hz, `j2_halt=2700 j2_wdt=3000` (jeda unmount kini 300 dtk); pack `b781fc44...30cb`, loader `e98a17da...5684`; verifikasi pengemasan OK.
 - 10:37 v36uni ditulis ke `cache`+`boot`, baca-balik COCOK. `userdata` BELUM ditulis: periksa ulang v16 tetap 27 blok, sha256 gabungan `a80f0a78c55d04118d337662a31fc8515e9e819b26eac31843f284927373514e`. Suhu: CPU 41,2 C, baterai 33,1 C, isi 100%. Menunggu izin user untuk menulis dan reboot.
 - [risiko] WFI pertama kali aktif di 1 inti. Bila HP diam/membeku saat boot, buat paket yang sama dengan `wfi=0`.
+- v16 ditulis ke `userdata` (izin user): 27 blok, baca-balik COCOK, 6 plist terbaca utuh dari HP. Blok asli: `~/hp-logs/v16-blok-asli-hp.json`.
+- **Uji HP #36 dimulai: reboot 11:10:01** (izin user). iOS v16, kernel dl52668, 1 inti, 30 Hz, batas 45 menit. Log -> `~/hp-logs/last_kmsg_pass36.bin`.

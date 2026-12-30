@@ -8,7 +8,7 @@ iOS 12.5.8 (userland iPhone6,1, build 16H88) di Samsung SM-G532G (J2 Prime, MT67
 
 ## Keadaan sekarang (2026-12-30 01:20)
 - [observasi] **Home screen iOS tampil dan bisa dipakai; Settings dan Messages terbuka; 4 inti CPU jalan** (uji #30/#31). Sentuh 1 jari, Home/Volume (terbaca), RAM 1,3 GB, layar 30 Hz.
-- **TERBARU (30 Des):** HP di TWRP; `userdata` = v15 yang sudah dipakai di uji #35 (volume bersih), `cache`+`boot` = v36uni (belum pernah dijalankan). #35: home screen, General, Photos, navigasi Telepon jalan; keyboard dan Safari belum. Biang CPU jenuh: layanan menyambung ulang ke identityservicesd (lihat akhir LOG.md).
+- **TERBARU (30 Des):** `userdata` = v16, `cache`+`boot` = v36uni. **Uji #36 sedang berjalan** sejak reboot 11:10:01; hasil belum ada. #35: home screen, General, Photos, navigasi Telepon jalan; keyboard dan Safari belum. Biang CPU jenuh: layanan menyambung ulang ke identityservicesd (lihat akhir LOG.md).
 - Berikutnya uji #36: `scripts/hp/hp_patch_v16.py` (27 blok di p29, izin eksplisit); `cache`+`boot` SUDAH v36uni (kernel dl52668: suhu, baterai asli, tidur 1 inti). Sesudahnya: uji singkat 4 inti dengan `wfi=0`.
 - Jangan menjalankan emulator di laptop sampai user mengizinkan lagi.
 - **4 INTI BELUM STABIL (uji #32):** tiga inti berhenti menjawab IPI, timer kernel mati, batas 5 menit tak jalan. Pakai `cpus=1` sampai diperbaiki. Baris di bawah yang menyebut 4 inti jalan = hanya menyala. Rincian di akhir LOG.md.
