@@ -8,7 +8,7 @@ iOS 12.5.8 (userland iPhone6,1, build 16H88) di Samsung SM-G532G (J2 Prime, MT67
 
 ## Keadaan sekarang (2026-12-30 01:20)
 - [observasi] **Home screen iOS tampil dan bisa dipakai; Settings dan Messages terbuka; 4 inti CPU jalan** (uji #30/#31). Sentuh 1 jari, Home/Volume (terbaca), RAM 1,3 GB, layar 30 Hz.
-- **TERBARU (09:25):** uji #34 (v14) GAGAL karena tambalan `CFDictionaryApplyFunction` kita salah (layanan crash beruntun). HP di TWRP: `userdata` = v14 (rusak, volume tidak bersih, jangan diuji lagi), `cache`+`boot` = v34uni (masih utuh). **Siap, BELUM ditulis: golden v15** untuk uji #35 dengan kernel yang sama; butuh izin tulis `userdata` dan izin reboot. Rincian di akhir LOG.md.
+- **TERBARU (09:23):** `userdata` = golden **v15** (terverifikasi), `cache`+`boot` = v34uni (kernel dl52649, 1 inti, 30 Hz, batas 45 menit). **Uji #35 sedang berjalan** sejak reboot 09:23:24; hasil belum ada. Log nanti di `~/hp-logs/last_kmsg_pass35.bin`. Uji #34 (v14) gagal karena tambalan kita salah; rincian di akhir LOG.md.
 - Sesudah #35: uji singkat 4 inti dengan kernel yang sama untuk membaca baris `j2mon` (paket belum dibuat).
 - Jangan menjalankan emulator di laptop sampai user mengizinkan lagi.
 - **4 INTI BELUM STABIL (uji #32):** tiga inti berhenti menjawab IPI, timer kernel mati, batas 5 menit tak jalan. Pakai `cpus=1` sampai diperbaiki. Baris di bawah yang menyebut 4 inti jalan = hanya menyala. Rincian di akhir LOG.md.
