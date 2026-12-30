@@ -8,8 +8,8 @@ iOS 12.5.8 (userland iPhone6,1, build 16H88) di Samsung SM-G532G (J2 Prime, MT67
 
 ## Keadaan sekarang (2026-12-30 01:20)
 - [observasi] **Home screen iOS tampil dan bisa dipakai; Settings dan Messages terbuka; 4 inti CPU jalan** (uji #30/#31). Sentuh 1 jari, Home/Volume (terbaca), RAM 1,3 GB, layar 30 Hz.
-- **TERBARU (08:26):** `userdata` = golden **v14**, `cache`+`boot` = **v34uni** (kernel dl52649, 1 inti, 30 Hz, batas 45 menit), semua terverifikasi. **Uji #34 sedang berjalan** sejak reboot 08:26:46; hasil belum ada. Log nanti di `~/hp-logs/last_kmsg_pass34.bin`.
-- Sesudah #34: uji singkat 4 inti dengan kernel yang sama untuk membaca baris `j2mon` (paket belum dibuat).
+- **TERBARU (09:25):** uji #34 (v14) GAGAL karena tambalan `CFDictionaryApplyFunction` kita salah (layanan crash beruntun). HP di TWRP: `userdata` = v14 (rusak, volume tidak bersih, jangan diuji lagi), `cache`+`boot` = v34uni (masih utuh). **Siap, BELUM ditulis: golden v15** untuk uji #35 dengan kernel yang sama; butuh izin tulis `userdata` dan izin reboot. Rincian di akhir LOG.md.
+- Sesudah #35: uji singkat 4 inti dengan kernel yang sama untuk membaca baris `j2mon` (paket belum dibuat).
 - Jangan menjalankan emulator di laptop sampai user mengizinkan lagi.
 - **4 INTI BELUM STABIL (uji #32):** tiga inti berhenti menjawab IPI, timer kernel mati, batas 5 menit tak jalan. Pakai `cpus=1` sampai diperbaiki. Baris di bawah yang menyebut 4 inti jalan = hanya menyala. Rincian di akhir LOG.md.
 - HP: di TWRP. `userdata` = golden **v12** + tambalan QuartzCore (dua blok 4 KiB, `scripts/hp/hp_patch_dsc.sh`; blok asli di `~/hp-logs/dsc-asli/`). `cache` + `boot` = **v31smp** (kernel dl52577 = CI 52577520547; cpus=4, 30 Hz, `j2_halt=300 j2_wdt=360`: kembali ke TWRP sesudah 5 menit).
@@ -42,7 +42,7 @@ iOS 12.5.8 (userland iPhone6,1, build 16H88) di Samsung SM-G532G (J2 Prime, MT67
 | Memori habis oleh surface layar | IOMFB sel 0x31 dijawab 0 | `J2Display.cpp` menjawab 1 |
 
 ## Golden root (image `userdata`), di `~/ipsw-j2-iphone6-1/`
-- **v14 `root-v14j.img`** (calon uji #34), 3885527040 B, sha256 `eafe0589d539f609d634c8abcac4eb48c801e2659a277f2446172471f2cd5b30`, `scripts/mkgolden_v14.py`: v13 + 24 layanan nonaktif + dua tambalan dyld cache. `--balik` dengan `v14-blok-asli.json` mengembalikan v13 (`e0da61ad...b082c`).
+- **v15 `root-v15j.img`** (calon uji #35), 3885527040 B, sha256 `48fdf5a5217827f41dee7c24dad85850716c478dc557c9223cbb9c8ab10c9e55`, `scripts/mkgolden_v15.py`: v13 + 24 layanan nonaktif + dua tambalan dyld cache. `--balik` dengan `v15-blok-asli.json` mengembalikan v13 (`e0da61ad...b082c`). v14 rusak dan tidak dipakai.
 - v12 `root-v12j.img`, 3885527040 B, sha256 `394ac60d909eb43f3a57e9404e0f855f994beae6705b3204965edd451ac586e5`, `scripts/mkgolden_v12.sh`: v11 (Setup dilewati, identityservicesd nonaktif) + PreferenceBundles.
 - v8 `root-v8j.img`, 7588920 sektor, sha256 `5658fddcb45ee32d22003ac4b2773a15d1ae2ac795482d62a4dc5b228bda6d78`. Dibuat `scripts/mkgolden_v8.sh` (stage10). Nonaktif: fairplayd.H2, CommCenter, bluetoothd.
 - Cadangan: v7 (tanpa /Library/Audio), v5. Ukuran image HARUS = `j2_emmc_len` 7588920.

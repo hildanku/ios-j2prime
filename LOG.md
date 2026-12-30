@@ -1022,3 +1022,13 @@ Sumber: `~/hp-logs/userdata_after23.img` (salinan selesai 17:34), diekstrak ke `
 - [observasi] Kernel menolak surface `80x80 fmt 420f planes 0 size 0` dari SpringBoard (0xe00002c2, 3x); `J2Display.cpp` perlu menghitung plane dari format. Belum diperbaiki.
 - 08:23:58-08:26:23 v14 ditulis ke `userdata` (izin user), 192 MiB, verifikasi seluruh image COCOK. Lalu paket v34uni ditulis ke `cache`+`boot`, baca-balik COCOK. Suhu sebelum reboot: CPU 50,3 C, baterai 32,7 C, isi 100%.
 - **Uji HP #34 dimulai: reboot 08:26:46** (izin user). iOS v14, kernel dl52649, 1 inti, 30 Hz, batas 45 menit. Log -> `~/hp-logs/last_kmsg_pass34.bin`.
+
+### HASIL UJI HP #34 (iOS v14, 1 inti, 08:26:46-09:14): GAGAL, TAMBALAN v14 SALAH
+- [observasi] Kembali ke TWRP 09:14:25 lewat batas waktu. Log `~/hp-logs/last_kmsg_pass34.bin`, laporan crash `~/hp-logs/after34-crash/`. TWRP: CPU 50,6 C, baterai 35,6 C. Pengamatan layar dari user belum ada.
+- [observasi] Regresi: timed, locationd, geod, mobileassetd, assertiond crash berulang (SIGSEGV alamat 0 di libxpc: `xpc_get_type`/`xpc_release` menerima NULL). Di #33 tidak ada. Jumlah berkas laporan mentok di 25 per proses, jadi jumlah aslinya bisa lebih banyak.
+- [sebab, dari pembongkaran kode] Tambalan `CFDictionaryApplyFunction` v14 mengubah instruksi di `0xe25c54` menjadi `ret`. Blok itu bukan hanya jalur dict bertanda: dict Objective-C biasa juga melompat ke sana (`0xe25c90`, `0xe25ca8`), sehingga isinya tak pernah dibaca. [dugaan kuat] konversi dict ke pesan XPC lalu menghasilkan NULL. Kesalahan tambalan kita, bukan kernel.
+- [observasi] Laporan "timed out connecting to ..." (99 di #33) tidak ada lagi. SpringBoard tidak meninggalkan laporan crash. Karena sistemnya rusak, #34 tak bisa dipakai menilai kecepatan.
+- [observasi] Dimatikan karena batas memori per proses: wifid 16x, imagent 8x, mediaserverd 1x (dari 25 JetsamEvent). Belum ditangani.
+- [observasi] `j2mon` bekerja sampai t=2760 dtk (kernel dl52649, 1 inti). `j2halt` mulai t=2700, sync selesai, tetapi unmount tak selesai sebelum WDT: volume TIDAK bersih. Jeda 60 dtk antara `j2_halt` dan `j2_wdt` kurang.
+- **Golden v15** `~/ipsw-j2-iphone6-1/root-v15j.img`, 3885527040 B, sha256 `48fdf5a5217827f41dee7c24dad85850716c478dc557c9223cbb9c8ab10c9e55`, `scripts/mkgolden_v15.py` (menggantikan mkgolden_v14.py): sama dengan v14, tetapi cek NULL disisipkan di `0xe25c60` tanpa menimpa blok Objective-C (`cbz x0` ke `ret` di `0xe25c44`; tempatnya dari menggabungkan `add`+`ldr`). Pembongkaran ulang dan "balik = v13" sudah dicek cocok. Belum teruji di HP. Image v14 tidak ada lagi.
+- [observasi, hanya baca] Selisih v15 dengan `userdata`: 45 potongan, 180 MiB. `cache`+`boot` masih sama persis dengan v34uni, tak perlu ditulis ulang.

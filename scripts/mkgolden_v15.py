@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Golden v14 = v13 + tambalan kecil DI TEMPAT (tanpa menyalin 3,9 GB); blok asli disimpan supaya bisa dibalik. TIDAK menulis ke HP.
+"""Golden v15 = v13 + tambalan kecil DI TEMPAT (tanpa menyalin 3,9 GB); blok asli disimpan supaya bisa dibalik. TIDAK menulis ke HP.
  1. IMFoundation `_IMLogGenerateStackshotWithReason` -> ret : ~90 laporan "X timed out connecting to ..." per sesi (uji #33: ±separuh waktu).
  2. CoreFoundation `CFDictionaryApplyFunction(NULL)` -> kembali : SpringBoard crash 2x di #33 (CVPixelBufferCreateWithIOSurface menerima
-    IOSurfaceCopyAllValues = NULL karena kernel kita belum menyimpan atribut surface). dict bertanda (tagged) tak ada di iOS 12.
+    IOSurfaceCopyAllValues = NULL karena kernel kita belum menyimpan atribut surface). Cek NULL disisipkan di 0xe25c60 dgn
+    merapatkan `add`+`ldr`. RALAT v14: menimpa 0xe25c54 merusak dict Objective-C (blok itu juga tujuan 0xe25c90/0xe25ca8) -> crash beruntun di #34.
  3. disabled.plist: layanan yang tak berguna di HP ini.
-Pakai: mkgolden_v14.py IMG CADANGAN.json [--tulis | --balik]   (tanpa opsi: hanya periksa)"""
+Pakai: mkgolden_v15.py IMG CADANGAN.json [--tulis | --balik]   (tanpa opsi: hanya periksa)"""
 import base64, hashlib, json, os, plistlib, struct, sys
 IMG, BAK = sys.argv[1], sys.argv[2]
 MODE = sys.argv[3] if len(sys.argv) > 3 else ""
@@ -12,7 +13,7 @@ CACHE = 0x161B3648 - 0x52F8648                      # awal dyld_shared_cache_arm
 SLOT0 = 0x4B655FDF - 0x52F8 * 32                    # hash halaman 0, relatif terhadap awal cache
 RET = 0xD65F03C0
 PATCH = [(0xBC6B460, [(None, RET)]),
-         (0xE25C50, [(0xB6F80080, 0xB5000080), (0x90053D68, RET)])]      # tbz x0,#63 -> cbnz x0 ; adrp -> ret
+         (0xE25C60, [(0xF9400008, 0xB4FFFF20), (0x901CB7E9, 0xF9400008), (0x91034129, 0x901CB7E9), (0xF9400129, 0xF9406929)])]
 OFF = """com.apple.assistantd com.apple.sharingd com.apple.rapportd com.apple.passd com.apple.akd com.apple.healthd com.apple.apsd
 com.apple.carkitd com.apple.cloudd com.apple.CallHistorySyncHelper com.apple.SafariBookmarksSyncAgent com.apple.parsecd com.apple.analyticsd
 com.apple.aggregated com.apple.atc com.apple.awdd com.apple.rtcreportingd com.apple.adid com.apple.OTATaskingAgent
