@@ -8,7 +8,8 @@ iOS 12.5.8 (userland iPhone6,1, build 16H88) di Samsung SM-G532G (J2 Prime, MT67
 
 ## Keadaan sekarang (2026-12-30 01:20)
 - [observasi] **Home screen iOS tampil dan bisa dipakai; Settings dan Messages terbuka; 4 inti CPU jalan** (uji #30/#31). Sentuh 1 jari, Home/Volume (terbaca), RAM 1,3 GB, layar 30 Hz.
-- 2026-12-30 06:44: `boot` = TWRP lagi (loader tertimpa; wajib flash cache+boot sebelum uji).
+- **TERBARU (07:45):** `userdata` = golden v13 (sudah boot sekali, belum sampai home screen; volume tidak bersih). `cache`+`boot` = **v33uni** (1 inti, batas 45 menit), belum reboot; menunggu izin uji #33.
+- **4 INTI BELUM STABIL (uji #32):** tiga inti berhenti menjawab IPI, timer kernel mati, batas 5 menit tak jalan. Pakai `cpus=1` sampai diperbaiki. Baris di bawah yang menyebut 4 inti jalan = hanya menyala. Rincian di akhir LOG.md.
 - HP: di TWRP. `userdata` = golden **v12** + tambalan QuartzCore (dua blok 4 KiB, `scripts/hp/hp_patch_dsc.sh`; blok asli di `~/hp-logs/dsc-asli/`). `cache` + `boot` = **v31smp** (kernel dl52577 = CI 52577520547; cpus=4, 30 Hz, `j2_halt=300 j2_wdt=360`: kembali ke TWRP sesudah 5 menit).
 - `phase4/m3/bootargs.h` di git = cpus=1, `j2_halt=14400 j2_wdt=14460`; ubah sementara saat mengemas.
 - Akhiri uji lebih awal: tahan Home + Volume Down ±4 dtk.
@@ -16,7 +17,7 @@ iOS 12.5.8 (userland iPhone6,1, build 16H88) di Samsung SM-G532G (J2 Prime, MT67
 
 ## Langkah berikut (urut)
 1. **Volume iOS PENUH (0 blok bebas sesudah uji #31)**, 341 MB di antaranya log iOS. [dugaan] sebab Photos terpental dan Settings membeku. Buat golden v13: v12 + `scripts/patch_dsc_nogpu.py IMG --tulis` + log persisten dimatikan + ruang bebas lebih besar; tulis ke userdata (izin eksplisit), uji lagi.
-   Status: paket kernel `~/hp-ready/v32smp` (log iOS dimatikan lewat ADT) siap; `root-v13j.img` SAH (sha256 e0da61ad...b082c), belum ditulis; 113 potongan/452 MiB berbeda, tulis dgn `scripts/hp/hp_write_userdata_delta.py` (izin eksplisit). Rincian di akhir LOG.md.
+   Status: paket kernel `~/hp-ready/v32smp` (log iOS dimatikan lewat ADT) siap; `root-v13j.img` SAH (sha256 e0da61ad...b082c), SUDAH ditulis 06:51; Settings/Photos belum teruji di v13. Rincian di akhir LOG.md.
 2. Pengatur suhu di kernel (baca sensor CPU/baterai, turunkan beban atau akhiri uji), sebelum uji panjang.
 3. Layar 60 Hz (`j2_vsync_hz=60`) dgn 4 inti; kemulusan geser.
 4. Baterai di UI tak sesuai; sentuh 5 jari (DMA gagal); suara (belum ada driver audio, tombol volume tak berefek).
