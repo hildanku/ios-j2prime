@@ -1077,3 +1077,21 @@ Sumber: `~/hp-logs/userdata_after23.img` (salinan selesai 17:34), diekstrak ke `
 - v17 ditulis ke `userdata` (izin user): 2 blok, baca-balik COCOK. Blok asli: `~/hp-logs/v17-blok-asli-hp.json`.
 - **Uji HP #37 dimulai: reboot 11:34:12** (izin user). iOS v17, kernel dl52668, 4 inti, `wfi=0`, batas 15 menit. Log -> `~/hp-logs/last_kmsg_pass37.bin`. CI kernel berikutnya: 52679776862.
 - [observasi user, uji #37] 11:34:56 logo Samsung; 11:36:08 logo Apple; 11:37:42 home screen (±3,5 menit sejak reboot). Buka aplikasi terasa lebih cepat; geser masih kurang mulus. Keyboard Messages tetap TIDAK muncul dan tampilan tak bergeser sama sekali. HP lebih panas daripada 1 inti. Layar **menekan sendiri** (sentuhan hantu). **11:41:22 layar macet**, tak merespons lagi (±7 menit sejak reboot). User menunggu HP kembali ke TWRP.
+
+### HASIL UJI HP #37 (iOS v17, 4 inti, `wfi=0`, 11:34:12-11:43:05)
+- [observasi] Diakhiri Home + Volume Down pada t=444 dtk, sync dan unmount selesai, volume bersih, bebas 233 MB. Log `~/hp-logs/last_kmsg_pass37.bin`, laporan `~/hp-logs/after37-crash/`.
+- [observasi] Keempat inti melayani interupsi sampai akhir, tak ada "synch pending" (gejala #30-#32). [kesimpulan sementara, satu uji] WFI memang yang membuat inti diam; `wfi=0` menghindarinya.
+- [belum terbukti] Layar "macet" 11:41:22: swap masih jalan sampai dekat t=444, jadi bisa sebagian karena proses akhiri uji.
+- [observasi] Suhu CPU puncak 73,8 C (batas 75). Baterai berkurang walau mengisi (-75...-147 mA).
+- [observasi] Satu thread mediaserverd memakai 187,8 dtk CPU (±1 inti penuh), launchd 159 dtk: `BTAudioHALPlugin.driver` terus menyambung ulang ke bluetoothd yang tak ada. Terjadi juga di #36.
+- [observasi] Safari SIGABRT 3x: `-[AppleSpell dataBundlesForLanguage:]` -> `arrayWithObject:nil`, sebab folder `ProofReader.framework` tak ada di image.
+- [observasi] Sentuhan hantu: log jari tertimpa di ring (dibanjiri `sel 72`), sebab belum diketahui.
+- **[akar, terbukti dari kode] Keyboard**: `-[TUIKBGraphSerialization keyboardPrefixForWidth:andEdge:]` memilih tata letak terlebar yang <= lebar layar. Tabel di `KBLayouts_iPhone.dat`: tegak 320/375/414/768/1024, mendatar 480/568/667/736/1024/1366. Layar kita 270 poin -> nil -> tanpa bentuk. Dugaan v16 (keyboard fisik) dan v17 (keyboard jarak jauh) keliru; tambalan v17 dibiarkan.
+
+### PERSIAPAN UJI HP #38: iOS v18 + kernel baru (HP BELUM ditulis)
+- **iOS v18** (`hp_patch_ios.py`, `J2_V=18`, kini default), 8 blok:
+  1. Keyboard: bila tak ada yang cocok, pakai tata letak tersempit (cache+0x27B2B3BC); x + lebar kotak tombol dikali 270/320 di `CGRectForOffset:` (cache+0x27B2ABEC; tombol 32 -> 27 poin). Keyboard mendatar ikut mengecil padahal 480 pas; belum diurus.
+  2. ProofReader `arrayWithObject:` -> `array` (cache+0x916EFFC, +0x916F000).
+  3. `BTAudioHALPlugin.driver/Info.plist`: CFPlugInTypes/Factories dikosongkan supaya tak dimuat.
+- v17 + v18 sudah diterapkan ke golden lokal `root-v16j.img` (cadangan `v17-blok-asli.json`, `v18-blok-asli.json` di folder yang sama); hasil dibongkar ulang, instruksi benar. Perilaku belum teruji.
+- **Kernel**: jari baru harus terbaca 2x berturut dalam jarak 80 piksel, koordinat di luar layar ditolak, 64 kejadian jari terakhir + jumlah yang ditolak dicetak saat uji diakhiri lewat tombol; `sel 72` hanya dicatat 8x. CI 52679776862 dibatalkan (tercakup di build baru).

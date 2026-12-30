@@ -299,10 +299,25 @@ zt_power_and_init(void)
 
 #define ZT_FINGERS 5
 
-static struct { bool down; int x, y; } gFinger[ZT_FINGERS];
+static struct { bool down, cand; int x, y, cx, cy; } gFinger[ZT_FINGERS];
+
+/* 64 kejadian jari terakhir; dicetak saat uji diakhiri (log 40 baris pertama selalu tertimpa di ring) */
+static struct { uint32_t ms; int16_t x, y; uint8_t i, now, mask, sub, irq; } gTLog[64];
+static uint32_t gTLogN, gTBadRange, gTBadOnce;
 
 static void
-zt_poll(int *logs)
+zt_dump(void)
+{
+	printf("j2input: sentuh: %u kejadian, ditolak: %u di luar layar, %u hanya sekali baca\n", gTLogN, gTBadRange, gTBadOnce);
+	for (uint32_t k = gTLogN > 64 ? gTLogN - 64 : 0; k < gTLogN; k++) {
+		auto &e = gTLog[k % 64];
+		printf("j2input: %u ms jari %u %s x %d y %d mask %02x sub %02x int %u\n", e.ms, e.i, e.now ? "turun" : "naik",
+		    e.x, e.y, e.mask, e.sub, e.irq);
+	}
+}
+
+static void
+zt_poll(void)
 {
 	/* u16 status; u8 finger_mask; u8 time; point[5] { u16 x, y; u8 width, sub, minor, angle } */
 	uint8_t ev[4 + 8 * ZT_FINGERS] = { 0 };
@@ -319,14 +334,41 @@ zt_poll(int *logs)
 	for (int i = 0; i < ZT_FINGERS; i++) {
 		const uint8_t *pt = ev + 4 + 8 * i;
 		bool now = (ev[2] & (1 << i)) && (pt[5] & 1) && !(pt[5] & 8);  /* EXIST dan bukan UP */
-		if (now) {
-			gFinger[i].x = pt[0] | (pt[1] << 8);
-			gFinger[i].y = pt[2] | (pt[3] << 8);
+		int x = pt[0] | (pt[1] << 8), y = pt[2] | (pt[3] << 8);
+		if (now && (x >= 540 || y >= 960)) {
+			gTBadRange++;
+			now = false;
 		}
-		if (now != gFinger[i].down && *logs < 40) {
-			(*logs)++;
-			printf("j2input: jari %d %s x %d y %d (status %02x%02x mask %02x sub %02x)\n", i, now ? "turun" : "naik",
-			    gFinger[i].x, gFinger[i].y, ev[1], ev[0], ev[2], pt[5]);
+		/* sentuhan hantu (uji #37): jari baru harus terbaca dua kali berturut-turut di tempat yang berdekatan */
+		if (now && !gFinger[i].down) {
+			int dx = x - gFinger[i].cx, dy = y - gFinger[i].cy;
+			bool same = gFinger[i].cand && dx * dx + dy * dy < 80 * 80;
+			gFinger[i].cand = true;
+			gFinger[i].cx = x;
+			gFinger[i].cy = y;
+			if (!same) {
+				continue;
+			}
+		} else if (!now && !gFinger[i].down && gFinger[i].cand) {
+			gTBadOnce++;
+		}
+		gFinger[i].cand = false;
+		if (now) {
+			gFinger[i].x = x;
+			gFinger[i].y = y;
+		}
+		if (now != gFinger[i].down) {
+			uint64_t ns = 0;
+			absolutetime_to_nanoseconds(mach_absolute_time(), &ns);
+			auto &e = gTLog[gTLogN++ % 64];
+			e.ms = (uint32_t)(ns / 1000000);
+			e.x = (int16_t)gFinger[i].x;
+			e.y = (int16_t)gFinger[i].y;
+			e.i = (uint8_t)i;
+			e.now = now;
+			e.mask = ev[2];
+			e.sub = pt[5];
+			e.irq = (uint8_t)gpio_din(62);
 		}
 		if (now || gFinger[i].down) {
 			j2_hid_touch(i, now, gFinger[i].x, gFinger[i].y);
@@ -343,7 +385,7 @@ j2input_thread(void *arg __unused, wait_result_t wr __unused)
 {
 	bool prev[4] = { false, false, false, false };
 	bool touch_ok = false;
-	int touch_tries = 0, logs = 0, combo = 0, wakes = 0;
+	int touch_tries = 0, combo = 0, wakes = 0;
 	uint32_t last_swap = 0, still = 0;
 	bool used = false;
 
@@ -372,6 +414,7 @@ j2input_thread(void *arg __unused, wait_result_t wr __unused)
 		combo = (cur[2] && cur[3]) ? combo + 1 : 0;
 		if (combo == 200 && !j2_halt_now) {
 			printf("j2input: Home + Volume Down -> akhiri uji\n");
+			zt_dump();
 			j2_halt_now = 1;
 		}
 
@@ -404,7 +447,7 @@ j2input_thread(void *arg __unused, wait_result_t wr __unused)
 		}
 
 		if (touch_ok) {
-			zt_poll(&logs);
+			zt_poll();
 		} else if (touch_tries < 3 && tick == 300u + (uint32_t)touch_tries * 600u) {
 			touch_tries++;
 			touch_ok = zt_power_and_init();

@@ -60,8 +60,11 @@ j2d_log_sel(const char *tag, uint64_t *seen, uint32_t sel, IOExternalMethodArgum
 	if (sel < 64 && (*seen & (1ULL << sel))) {
 		return;
 	}
+	static uint32_t big;                    /* sel 72 dipanggil terus (#37): jangan membanjiri ring log */
 	if (sel < 64) {
 		*seen |= 1ULL << sel;
+	} else if (big++ >= 8) {
+		return;
 	}
 	char name[32];
 	proc_selfname(name, sizeof(name));

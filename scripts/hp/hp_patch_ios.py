@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
-"""J2_V=16 (default 17): iOS v16 = v15 + perubahan kecil DI TEMPAT, langsung di volume yang sudah dipakai (tanpa mengirim image 3,9 GB, tanpa boot pertama lagi).
+"""J2_V=16 (default 18): iOS v16 = v15 + perubahan kecil DI TEMPAT, langsung di volume yang sudah dipakai (tanpa mengirim image 3,9 GB, tanpa boot pertama lagi).
  1. IDS.framework: ambil jalur resmi "isNonUIInstall", jadi 11 layanan + aplikasi tak lagi menunggu/menyambung ulang identityservicesd (biang CPU jenuh #35).
  2. GraphicsServices _GSEventIsHardwareKeyboardAttached -> selalu "tidak"; daftar AppleKeyboards diisi.
  3. Nama perangkat (J2_NAMA), Reduce Motion + Reduce Transparency, ndoagent dimatikan, batas memori wifid/callservicesd/imagent/mediaserverd dinaikkan.
 J2_V=17: iOS v17 = v16 + satu instruksi UIKitCore: +[_UIRemoteKeyboards enabled] = NO, jadi keyboard digambar aplikasi sendiri (jalur resmi Apple),
  tanpa pengatur keyboard di SpringBoard. Dugaan: di #36 keyboard dianggap tampil, tetapi cache gambar tombol kosong.
+J2_V=18: iOS v18 = v17 +
+ 1. Keyboard: layar kita 270 poin, tata letak Apple paling sempit 320, jadi keyboardPrefixForWidth: mengembalikan nil (tanpa bentuk, tinggi 0).
+    Kini memakai yang tersempit, dan x + lebar semua kotak tombol dikali 270/320 di CGRectForOffset:. Landscape (480) ikut mengecil; belum diurus.
+ 2. ProofReader: dataBundlesForLanguage: -> larik kosong (folder ProofReader.framework tak ada di image; Safari crash 3x di #37).
+ 3. BTAudioHALPlugin tak dimuat (tanpa bluetoothd ia memutar satu inti penuh di mediaserverd).
 HP di TWRP, volume harus bersih dan jurnal kosong. Blok asli disimpan ke CADANGAN.json.
 Pakai: hp_patch_ios.py CADANGAN.json                         -> hanya periksa (baca)
        J2_CONFIRM_USERDATA=ya hp_patch_ios.py CADANGAN.json    -> tulis; WAJIB izin user eksplisit
@@ -12,12 +17,16 @@ Pakai: hp_patch_ios.py CADANGAN.json                         -> hanya periksa (b
        J2_IMG=berkas.img ...                                    -> image lokal (berkas yang hanya ada di HP dilewati)"""
 import base64, hashlib, json, os, plistlib, struct, subprocess, sys, tempfile
 BAK, MODE = sys.argv[1], "".join(sys.argv[2:3])
-V = os.environ.get("J2_V", "17")
+V = os.environ.get("J2_V", "18")
 YA = os.environ.get("J2_CONFIRM_USERDATA") == "ya"
 NAMA = os.environ.get("J2_NAMA", "J2 Prime by svegalabs")
 CACHE = 0x161B3648 - 0x52F8648                      # awal dyld_shared_cache_arm64 di volume
 SLOT0 = 0x4B655FDF - 0x52F8 * 32                    # hash halaman 0, relatif terhadap awal cache
-DSC = {"17": [(0x2D584064, [(0x320003E0, 0x52800000)])], "16": [(0xC5EC0D4, [(0x3700067A, 0x14000033)]),     # -[IDSDaemonController _connectToDaemonWithLaunch:...]
+ADRP = lambda pc, to, rd: 0x90000000 | ((((to >> 12) - (pc >> 12)) & 3) << 29) | (((((to >> 12) - (pc >> 12)) >> 2) & 0x7FFFF) << 5) | rd
+DSC = {"18": [(0x27B2B3BC, [(0x14000006, 0x14000001)]),            # tak ada yang cocok -> pakai lebar terakhir (terkecil)
+       (0x27B2ABEC, [(0xF9400FE8, 0x1E2D7004), (None, 0x1E240800), (None, 0x1E240842), (None, 0xD503201F), (None, 0xD503201F), (None, 0xD503201F)]),  # fmov s4, #0.84375; fmul s0; fmul s2; pemeriksaan stack dilepas
+       (0x0916EFFC, [(None, ADRP(0x18916EFFC, 0x1ADC1B000, 8))]), (0x0916F000, [(None, 0x9103E901)])],                 # arrayWithObject: -> array
+       "17": [(0x2D584064, [(0x320003E0, 0x52800000)])], "16": [(0xC5EC0D4, [(0x3700067A, 0x14000033)]),     # -[IDSDaemonController _connectToDaemonWithLaunch:...]
        (0xC5F01C4, [(0x37002115, 0x14000108)]),
        (0x3054D2C, [(None, 0x52800000), (None, 0xD65F03C0)])]}[V]
 
@@ -131,6 +140,9 @@ else:
                 q[k].update(ActiveSoftMemoryLimit=a, InactiveHardMemoryLimit=a)
             q["com.apple.mediaserverd"]["InactiveHardMemoryLimit"] = 90
         ubah("/System/Library/LaunchDaemons/com.apple.jetsamproperties.N51.plist", mem)
+
+    if V == "18":
+        ubah("/Library/Audio/Plug-Ins/HAL/BTAudioHALPlugin.driver/Info.plist", lambda o: o.update(CFPlugInTypes={}, CFPlugInFactories={}))
 
     new = {}
     for o, b in W:                                  # gabungkan ke blok 4 KiB
