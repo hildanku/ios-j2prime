@@ -3,7 +3,7 @@
  *  Tombol  : Volume Up = GPIO85, Home = GPIO86 (pull-up, aktif rendah);
  *            Power / Volume Down = PMIC MT6328 TOPSTATUS (0x220) bit 1 / bit 2 (0 = ditekan) lewat PWRAP WACS2.
  *  Sentuh  : Zinitix BT541 @0x20 di I2C3 (0x1100f000, SDA/SCL = GPIO53/54 fungsi 1), catu VGP1 3,0 V,
- *            IRQ GPIO62 (tak dipakai). Tulis lewat FIFO; baca titik (44 byte) lewat AP_DMA 0x11000300.
+ *            INT GPIO62 (aktif rendah, dibaca lewat polling). Semua lewat FIFO 8 byte: status 4 byte, lalu tiap jari 8 byte dari alamatnya sendiri.
  * Nilai pin, register PMIC dan kanal DMA dibaca dari kernel Android perangkat ini (TWRP).
  * Aktif hanya dgn boot-arg j2_input=1.
  */
@@ -129,7 +129,6 @@ gpio_set_mode(int pin, int mode)
 #define BT541_ADDR  0x20
 
 static int gI2cErrLog;
-static bool gNoDma;          /* DMA tak cocok dgn FIFO: pakai FIFO, satu jari */
 
 static void
 i2c_init(void)
@@ -283,13 +282,10 @@ zt_power_and_init(void)
 	zt_write(0x00b0, 0);
 	zt_write(0x0019, 2);
 	zt_write(0x0010, 2);
-	bool ok = zt_write(0x00f0, 0x000f);
-	/* DMA harus memberi isi yg sama dgn FIFO untuk register yg sama */
-	uint8_t d[16] = { 0 };
-	bool dmaok = zt_read(0x0011, d, sizeof(d));
-	gNoDma = !dmaok || d[0] != rev[0] || d[1] != rev[1];
-	printf("j2input: DMA %s (isi 0x%02x%02x) -> %s\n", dmaok ? "selesai" : "GAGAL", d[1], d[0],
-	    gNoDma ? "FIFO, satu jari" : "DMA, 5 jari");
+	uint32_t opt = 0;
+	PE_parse_boot_argn("j2_tsp_opt", &opt, sizeof(opt));   /* 0x0116 bit 0 = mode charger; driver Android HP ini selalu 0 */
+	zt_write(0x0116, (uint16_t)opt);
+	bool ok = zt_write(0x00f0, 0x003f);         /* jumlah, turun, geser, naik, telapak, tolak telapak (seperti Android) */
 	for (int i = 0; i < 10; i++) {
 		zt_cmd(0x0003);
 		IODelay(10);
@@ -299,60 +295,90 @@ zt_power_and_init(void)
 
 #define ZT_FINGERS 5
 
-static struct { bool down, cand; int x, y, cx, cy; } gFinger[ZT_FINGERS];
+static struct { bool down; uint8_t cand; int x, y, cx, cy; } gFinger[ZT_FINGERS];
 
 /* 64 kejadian jari terakhir; dicetak saat uji diakhiri (log 40 baris pertama selalu tertimpa di ring) */
-static struct { uint32_t ms; int16_t x, y; uint8_t i, now, mask, sub, irq; } gTLog[64];
-static uint32_t gTLogN, gTBadRange, gTBadOnce;
+static struct { uint32_t ms; int16_t x, y; uint8_t i, now, cnt, sub, irq, w; uint16_t st; } gTLog[64];
+static uint32_t gTLogN, gTBadRange, gTBadOnce, gTBadStat, gTPalm, gTEmpty;
 
 static void
 zt_dump(void)
 {
-	printf("j2input: sentuh: %u kejadian, ditolak: %u di luar layar, %u hanya sekali baca\n", gTLogN, gTBadRange, gTBadOnce);
+	printf("j2input: sentuh: %u kejadian, ditolak: %u di luar layar, %u terlalu singkat, %u status rusak, %u telapak; %u INT kosong\n",
+	    gTLogN, gTBadRange, gTBadOnce, gTBadStat, gTPalm, gTEmpty);
 	for (uint32_t k = gTLogN > 64 ? gTLogN - 64 : 0; k < gTLogN; k++) {
 		auto &e = gTLog[k % 64];
-		printf("j2input: %u ms jari %u %s x %d y %d mask %02x sub %02x int %u\n", e.ms, e.i, e.now ? "turun" : "naik",
-		    e.x, e.y, e.mask, e.sub, e.irq);
+		printf("j2input: %u ms jari %u %s x %d y %d st %04x jml %u sub %02x lebar %u int %u\n", e.ms, e.i, e.now ? "turun" : "naik",
+		    e.x, e.y, e.st, e.cnt, e.sub, e.w, e.irq);
 	}
 }
 
+/* Tiap 8 ms. Mengikuti driver Android (bt541_ts.c): register dibaca hanya bila INT rendah; status 0 = interupsi berkala tanpa data, status 1 /
+ * 0xffff / bit 13 = data rusak; byte ke-3 = JUMLAH jari (dulu keliru dianggap bitmask); jari ada bila bit EXIST di sub_status menyala.
+ * Tanpa INT, register hanya dibaca ulang untuk memastikan jari baru, dan tiap 64 ms selama ada jari (kalau-kalau INT "naik" terlewat). */
 static void
 zt_poll(void)
 {
-	/* u16 status; u8 finger_mask; u8 time; point[5] { u16 x, y; u8 width, sub, minor, angle } */
-	uint8_t ev[4 + 8 * ZT_FINGERS] = { 0 };
-	if (!zt_read(0x0080, ev, gNoDma ? 8 : (int)sizeof(ev))) {
+	static uint32_t n;
+	uint8_t hd[4] = { 0 }, pt[ZT_FINGERS][8] = { { 0 } };
+	bool irq = !gpio_din(62), down = false, cand = false;
+
+	n++;
+	for (int i = 0; i < ZT_FINGERS; i++) {
+		down |= gFinger[i].down;
+		cand |= gFinger[i].cand != 0;
+	}
+	if (!irq && !cand && !(down && n % 8 == 0)) {
 		return;
 	}
-	if (gNoDma) {
-		ev[2] &= 1;
-		ev[4 + 5] = ev[2];                  /* sub_status di luar 8 byte: anggap EXIST selama bit jari menyala */
+	if (!zt_read(0x0080, hd, 4)) {
+		return;
 	}
-	if (ev[0] == 0xff && ev[1] == 0xff) {
-		return;                             /* bus belum siap (uji #23: titik palsu 65535) */
+	uint16_t st = (uint16_t)(hd[0] | (hd[1] << 8));
+	int cnt = hd[2], found = 0;
+	if (st == 0xffff || (st & (1u << 13)) || cnt > ZT_FINGERS) {
+		gTBadStat++;                        /* tanpa ack: INT tetap rendah, dicoba lagi 8 ms kemudian */
+		if (gTBadStat % 64 == 0) {
+			zt_cmd(0x0003);
+		}
+		return;
+	}
+	if (irq && st <= 1) {
+		gTEmpty++;
+		zt_cmd(0x0003);
+		return;
+	}
+	if (st & (1u << 5)) {                       /* telapak / gangguan: chip sendiri menolak bingkai ini */
+		gTPalm++;
+		cnt = 0;
+	}
+	for (int i = 0; i < ZT_FINGERS && found < cnt; i++) {
+		if (!zt_read((uint16_t)(0x0082 + 4 * i), pt[i], 8)) {
+			return;
+		}
+		found += pt[i][5] & 1;
 	}
 	for (int i = 0; i < ZT_FINGERS; i++) {
-		const uint8_t *pt = ev + 4 + 8 * i;
-		bool now = (ev[2] & (1 << i)) && (pt[5] & 1) && !(pt[5] & 8);  /* EXIST dan bukan UP */
-		int x = pt[0] | (pt[1] << 8), y = pt[2] | (pt[3] << 8);
+		bool now = (pt[i][5] & 1) != 0;
+		int x = pt[i][0] | (pt[i][1] << 8), y = pt[i][2] | (pt[i][3] << 8);
 		if (now && (x >= 540 || y >= 960)) {
 			gTBadRange++;
 			now = false;
 		}
-		/* sentuhan hantu (uji #37): jari baru harus terbaca dua kali berturut-turut di tempat yang berdekatan */
+		/* sentuhan hantu (uji #37, #40): jari baru harus bertahan 3 bacaan (16 ms) di tempat yang berdekatan */
 		if (now && !gFinger[i].down) {
 			int dx = x - gFinger[i].cx, dy = y - gFinger[i].cy;
-			bool same = gFinger[i].cand && dx * dx + dy * dy < 80 * 80;
-			gFinger[i].cand = true;
+			bool near = gFinger[i].cand && dx * dx + dy * dy < 80 * 80;
+			gFinger[i].cand = (uint8_t)(near ? gFinger[i].cand + 1 : 1);
 			gFinger[i].cx = x;
 			gFinger[i].cy = y;
-			if (!same) {
+			if (gFinger[i].cand < 3) {
 				continue;
 			}
-		} else if (!now && !gFinger[i].down && gFinger[i].cand) {
+		} else if (!now && gFinger[i].cand) {
 			gTBadOnce++;
 		}
-		gFinger[i].cand = false;
+		gFinger[i].cand = 0;
 		if (now) {
 			gFinger[i].x = x;
 			gFinger[i].y = y;
@@ -366,9 +392,11 @@ zt_poll(void)
 			e.y = (int16_t)gFinger[i].y;
 			e.i = (uint8_t)i;
 			e.now = now;
-			e.mask = ev[2];
-			e.sub = pt[5];
-			e.irq = (uint8_t)gpio_din(62);
+			e.cnt = hd[2];
+			e.st = st;
+			e.w = pt[i][4];
+			e.sub = pt[i][5];
+			e.irq = irq;
 		}
 		if (now || gFinger[i].down) {
 			j2_hid_touch(i, now, gFinger[i].x, gFinger[i].y);
@@ -392,7 +420,11 @@ j2input_thread(void *arg __unused, wait_result_t wr __unused)
 	printf("j2input: mulai; GPIO85=%d GPIO86=%d mode %d/%d\n", gpio_din(85), gpio_din(86), gpio_mode(85), gpio_mode(86));
 	gpio_set_mode(85, 0);              /* Volume Up: percobaan, seperti Android. Home (86) dibiarkan di mode 1: terbukti terbaca di uji #22 */
 	for (uint32_t tick = 0;; tick++) {
-		IOSleep(16);
+		IOSleep(8);
+		if (touch_ok) {
+			zt_poll();
+		}
+		IOSleep(8);
 
 		/* indeks: 0 power, 1 vol+, 2 vol-, 3 home */
 		bool cur[4] = { prev[0], !gpio_din(85), prev[2], !gpio_din(86) };

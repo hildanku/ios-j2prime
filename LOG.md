@@ -1127,3 +1127,14 @@ Sumber: `~/hp-logs/userdata_after23.img` (salinan selesai 17:34), diekstrak ke `
 - Berikut: driver audio atau perangkat suara tiruan supaya VirtualAudio tak bocor, lalu putaran plugin Bluetooth bisa dimatikan.
 - v20 ditulis ke `userdata` (izin user): 2 blok, sha256 gabungan `f33d0f777fe1b91753ea46c1def842c3e891fe6d6c64c5b3f7c6152154d8cea7`, baca-balik COCOK. Blok sebelumnya: `~/hp-logs/v20-blok-asli-hp.json`.
 - **Uji HP #40 dimulai: reboot 13:23:10** (izin user). iOS v20, kernel dl52687, 4 inti, `wfi=3`, batas 30 menit. Log -> `~/hp-logs/last_kmsg_pass40.bin`.
+
+### HASIL UJI HP #40 (iOS v20, 4 inti, `wfi=3`, reboot 13:23:10, di TWRP lagi 13:34:25): BERHASIL
+- [observasi user] Keyboard Messages dan Safari aman; hangat saja; membuka aplikasi lumayan cepat. Geser layar masih patah-patah. Sentuhan hantu pada 13:30:59.
+- [observasi] Tak ada laporan crash baru, tak terlihat jetsam; suhu puncak 67,0 C (dipakai: 60-64 C); baterai 99%; diakhiri tombol pada t=562 dtk, unmount bersih. Log `~/hp-logs/last_kmsg_pass40.bin`.
+- [observasi] Saat sibuk: 332 gambar per 30 dtk (rata-rata +-11/dtk), menyalin piksel hanya 1,6 ms per gambar, inti menganggur 34/36/69/78%. [dugaan] Pembatasnya penggambaran di CPU (tanpa GPU), sebagian besar satu thread; bukan 30 Hz layar. Kecepatan CPU di iOS belum pernah diukur.
+- [observasi] Sentuh: 992 kejadian, 108 ditolak karena hanya sekali baca; puluhan sentuhan di titik yang sama dalam satu menit: (53,49x), (481,493), (270,85-118).
+- [observasi] Beda driver kita dengan driver Android (bt541_ts.c): byte ke-3 di 0x0080 = JUMLAH jari (kita kira bitmask); Android hanya membaca saat INT (GPIO62) rendah dan menolak status 0/1/0xffff/bit 13; titik jari ke-i ada di register 0x0082 + 4*i. [dugaan] Cara baca kita = sebab sentuhan hantu; belum terbukti.
+
+### Kernel berikutnya (belum teruji)
+- `J2Input.cpp`: `zt_poll` ditulis ulang mengikuti driver Android, tiap 8 ms, 5 jari lewat FIFO 8 byte (tanpa DMA); jari baru harus bertahan 3 bacaan; bingkai telapak ditolak; daftar sentuhan mencatat status, jumlah, lebar, INT. Boot-arg `j2_tsp_opt` = register 0x0116 (bit 0 = mode charger, bawaan 0).
+- `J2Sensors.cpp`: tiap 30 dtk mencetak kecepatan CPU terukur (rantai 64.000 penjumlahan) dan register ARMPLL.

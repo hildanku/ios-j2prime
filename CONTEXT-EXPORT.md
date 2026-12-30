@@ -8,10 +8,10 @@ iOS 12.5.8 (userland iPhone6,1, build 16H88) di Samsung SM-G532G (J2 Prime, MT67
 
 ## Keadaan sekarang (2026-12-30 01:20)
 - [observasi] **Home screen iOS tampil dan bisa dipakai; Settings dan Messages terbuka; 4 inti CPU jalan** (uji #30/#31). Sentuh 1 jari, Home/Volume (terbaca), RAM 1,3 GB, layar 30 Hz.
-- **TERBARU (30 Des, siang):** **uji #40 sedang berjalan** (iOS v20, 4 inti, `wfi=3`, `cache`+`boot` = v40smp, batas 30 menit); hasil belum ada. Hasil #39 di akhir LOG.md. Paket stabil 1 inti: `~/hp-ready/v36uni`.
-- Yang diperiksa di #40: home screen kembali muncul, suhu, keyboard, sentuhan hantu. JANGAN menghentikan putaran BTAudioHALPlugin sebelum VirtualAudio dibereskan.
+- **TERBARU (30 Des, siang):** **uji #40 BERHASIL** (iOS v20, 4 inti, `wfi=3`, `cache`+`boot` = v40smp): keyboard aman, puncak 67 C, tanpa crash baru, unmount bersih. HP di TWRP. Sisa: geser patah-patah (+-11 gambar/dtk) dan sentuhan hantu. Kernel uji #41 (baca sentuh seperti driver Android, 5 jari, ukur kecepatan CPU) sedang disiapkan; `userdata` tak perlu ditulis. Paket stabil 1 inti: `~/hp-ready/v36uni`.
+- Yang diperiksa di #41: sentuhan hantu, dua jari (cubit), baris `CPU .. MHz` di log. JANGAN menghentikan putaran BTAudioHALPlugin sebelum VirtualAudio dibereskan.
 - Jangan menjalankan emulator di laptop sampai user mengizinkan lagi.
-- **4 inti (#30-#32) macet karena WFI [kesimpulan sementara dari #37]:** pakai `wfi=0` bila `cpus=4`, atau `cpus=1`. Rincian di akhir LOG.md.
+- **4 inti:** pakai `wfi=3` (patch 5500, terbukti di #39/#40). `wfi=1` = inti diam (#30-#32), `wfi=0` = terlalu panas (#38).
 - HP: di TWRP. `userdata` = golden **v12** + tambalan QuartzCore (dua blok 4 KiB, `scripts/hp/hp_patch_dsc.sh`; blok asli di `~/hp-logs/dsc-asli/`). `cache` + `boot` = **v31smp** (kernel dl52577 = CI 52577520547; cpus=4, 30 Hz, `j2_halt=300 j2_wdt=360`: kembali ke TWRP sesudah 5 menit).
 - `phase4/m3/bootargs.h` di git = cpus=1, `j2_halt=14400 j2_wdt=14460`; ubah sementara saat mengemas.
 - Akhiri uji lebih awal: tahan Home + Volume Down ±4 dtk.

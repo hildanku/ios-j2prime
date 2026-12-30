@@ -125,6 +125,33 @@ fg_read(uint8_t reg, uint16_t *val)
 	return true;
 }
 
+/* ---------------- kecepatan CPU ---------------- */
+
+extern "C" boolean_t ml_set_interrupts_enabled(boolean_t enable);
+
+/* 64.000 penjumlahan berantai = 64.000 siklus di Cortex-A53; hasil tercepat dari 4 kali */
+static uint32_t
+j2_cpu_mhz(void)
+{
+	uint32_t best = 0;
+	for (int k = 0; k < 4; k++) {
+		uint64_t x = 0, ns = 0;
+		boolean_t s = ml_set_interrupts_enabled(FALSE);
+		uint64_t t0 = mach_absolute_time();
+		for (int i = 0; i < 64; i++) {
+			__asm__ volatile (".rept 1000\n\tadd %0, %0, #1\n\t.endr" : "+r"(x));
+		}
+		uint64_t t1 = mach_absolute_time();
+		ml_set_interrupts_enabled(s);
+		absolutetime_to_nanoseconds(t1 - t0, &ns);
+		uint32_t mhz = ns ? (uint32_t)(64000ULL * 1000ULL / ns) : 0;
+		if (mhz > best) {
+			best = mhz;
+		}
+	}
+	return best;
+}
+
 /* ---------------- thread ---------------- */
 
 static void
@@ -189,7 +216,8 @@ j2_sensor_thread(void *arg __unused, wait_result_t wr __unused)
 				last_idle[i] = a;
 			}
 			if (n < 24 || n % 12 == 0) {
-				printf("j2sens: istirahat inti %u/%u/%u/%u %%\n", idle[0], idle[1], idle[2], idle[3]);
+				printf("j2sens: istirahat inti %u/%u/%u/%u %%, CPU %u MHz, ARMPLL 0x%x/0x%x\n", idle[0], idle[1], idle[2], idle[3],
+				    j2_cpu_mhz(), R32(sPll, 0x200), R32(sPll, 0x204));
 			}
 			last_swap = sw;
 			last_copy = cp;
