@@ -8,7 +8,7 @@ iOS 12.5.8 (userland iPhone6,1, build 16H88) di Samsung SM-G532G (J2 Prime, MT67
 
 ## Keadaan sekarang (2026-12-30 01:20)
 - [observasi] **Home screen iOS tampil dan bisa dipakai; Settings dan Messages terbuka; 4 inti CPU jalan** (uji #30/#31). Sentuh 1 jari, Home/Volume (terbaca), RAM 1,3 GB, layar 30 Hz.
-- **TERBARU (30 Des, siang):** **uji #40 BERHASIL** (iOS v20, 4 inti, `wfi=3`, `cache`+`boot` = v40smp): keyboard aman, puncak 67 C, tanpa crash baru, unmount bersih. HP di TWRP. Sisa: geser patah-patah (+-11 gambar/dtk) dan sentuhan hantu. Kernel uji #41 (baca sentuh seperti driver Android, 5 jari, ukur kecepatan CPU) sedang disiapkan; `userdata` tak perlu ditulis. Paket stabil 1 inti: `~/hp-ready/v36uni`.
+- **TERBARU (30 Des, siang):** **uji #40 BERHASIL** (iOS v20, 4 inti, `wfi=3`, `cache`+`boot` = v40smp): keyboard aman, puncak 67 C, tanpa crash baru, unmount bersih. HP di TWRP. Sisa: geser patah-patah (+-11 gambar/dtk) dan sentuhan hantu. Kernel uji #41 (baca sentuh seperti driver Android, 5 jari, ukur kecepatan CPU) sedang disiapkan; `userdata` tak perlu ditulis. Paket stabil 1 inti: `~/hp-ready/v36uni`. Kernel uji #41 = CI 52696285736 (commit e543bf3); sesudah sukses: unduh, kemas v41smp (`cpus=4 wfi=3 j2_halt=1800 j2_wdt=2100 j2_tmax=80`), tulis `cache`+`boot`, minta izin reboot. Belum ada yang ditulis ke HP.
 - Yang diperiksa di #41: sentuhan hantu, dua jari (cubit), baris `CPU .. MHz` di log. JANGAN menghentikan putaran BTAudioHALPlugin sebelum VirtualAudio dibereskan.
 - Jangan menjalankan emulator di laptop sampai user mengizinkan lagi.
 - **4 inti:** pakai `wfi=3` (patch 5500, terbukti di #39/#40). `wfi=1` = inti diam (#30-#32), `wfi=0` = terlalu panas (#38).
