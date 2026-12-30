@@ -333,8 +333,8 @@ j2_layout(J2Surface *s, OSDictionary *p)
 	}
 	OSArray *planes = OSDynamicCast(OSArray, p->getObject("IOSurfacePlaneInfo"));
 	/* patch 5400: SpringBoard meminta 420f/420v tanpa PlaneInfo dan bytesPerRow bidang Y (uji #33-#35: ditolak 0xe00002c2) */
-	bool yuv = planes == NULL && (s->pixelFormat == 0x34323066 || s->pixelFormat == 0x34323076);
-	if (yuv) {
+	bool yuv = s->pixelFormat == 0x34323066 || s->pixelFormat == 0x34323076;
+	if (yuv && p->getObject("IOSurfaceBytesPerElement") == NULL) {   /* #36: masih ditolak karena PlaneInfo ada dan bpe default 4 */
 		s->bytesPerElement = 1;
 		s->elementWidth = s->elementHeight = 1;
 	}
@@ -344,6 +344,7 @@ j2_layout(J2Surface *s, OSDictionary *p)
 	}
 	end = (uint64_t)s->offset + (uint64_t)s->bytesPerRow * j2_div_up(s->height, s->elementHeight);
 	s->planeCount = 0;
+	yuv = yuv && (planes == NULL || planes->getCount() == 0);
 	if (yuv) {
 		struct j2_plane *y = &s->planes[0], *c = &s->planes[1];
 		y->width = s->width;
