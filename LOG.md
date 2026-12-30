@@ -1125,3 +1125,5 @@ Sumber: `~/hp-logs/userdata_after23.img` (salinan selesai 17:34), diekstrak ke `
 - **iOS v20** (`J2_V=20`, kini default): biner plugin Bluetooth kembali asli (halaman dicocokkan dgn blok asli HP). Golden lokal sudah; HP baru DIPERIKSA: 2 blok, 8 KiB, sha256 gabungan `f33d0f777fe1b91753ea46c1def842c3e891fe6d6c64c5b3f7c6152154d8cea7`.
 - Paket `~/hp-ready/v40smp` (kernel dl52687, `cpus=4 wfi=3 j2_halt=1800 j2_wdt=2100 j2_tmax=80`; pack `f379a852...561a`, loader `621a62a2...0a4d`): OK: baca-balik cache dan boot COCOK
 - Berikut: driver audio atau perangkat suara tiruan supaya VirtualAudio tak bocor, lalu putaran plugin Bluetooth bisa dimatikan.
+- v20 ditulis ke `userdata` (izin user): 2 blok, sha256 gabungan `f33d0f777fe1b91753ea46c1def842c3e891fe6d6c64c5b3f7c6152154d8cea7`, baca-balik COCOK. Blok sebelumnya: `~/hp-logs/v20-blok-asli-hp.json`.
+- **Uji HP #40 dimulai: reboot 13:23:10** (izin user). iOS v20, kernel dl52687, 4 inti, `wfi=3`, batas 30 menit. Log -> `~/hp-logs/last_kmsg_pass40.bin`.
